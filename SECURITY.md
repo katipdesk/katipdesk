@@ -8,7 +8,7 @@ ciddiye alıyoruz ve bildirdiğiniz için teşekkür ederiz.
 **Güvenlik açığını herkese açık issue olarak yazmayın.** Bunun yerine GitHub'ın gizli bildirim yolunu
 kullanın:
 
-1. Bu depoda **Security** sekmesine gidin.
+1. Bu depoda **Security and quality** sekmesine gidin.
 2. **Report a vulnerability** düğmesine basın.
 3. Açığı, nasıl tekrarlanacağını ve etkilenen sürümü yazın.
 
