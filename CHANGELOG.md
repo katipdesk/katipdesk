@@ -6,15 +6,21 @@ düzenini, sürüm numaraları [Anlamsal Sürümleme](https://semver.org/lang/tr
 Sürümler npm'de [`katipdesk`](https://www.npmjs.com/package/katipdesk) paketi olarak yayımlanır. Yeni sürümden
 haber almak için bu depoda **Watch → Custom → Releases** seçin.
 
-## [Yayımlanmamış] — 0.1.0 için hazırlanıyor
+## [Yayımlanmamış]
 
-İlk kurulabilir sürüm. Aşağıdakiler bir işletmede günlük kullanımda; kurulum ve güncelleme komutları
-tamamlanınca 0.1.0 olarak yayımlanacak.
+_Henüz yok._
+
+## [0.1.0-alpha.0] — 2026-12-15
+
+İlk kurulabilir **ön sürüm**; npm'de `next` etiketiyle yayımlanır (`npx katipdesk@next init firma-adi`).
+Aşağıdakiler bir işletmede günlük kullanımda. Kurulum ve güncelleme komutları bu sürümle ilk kez gerçek bir
+`npm install` üzerinden denenecek; sorun çıkarsa [Issues](https://github.com/katipdesk/katipdesk/issues).
 
 ### Eklenenler
 
-- **Kurulum ve güncelleme (hazırlanıyor):** `npx katipdesk init` yeni bir veri klasörü kurar; güncelleme
-  sizin verinize ve kurallarınıza dokunmaz.
+- **Kurulum ve güncelleme:** `npx katipdesk init firma-adi` yeni bir Katip deposu kurar (çekirdek kurallar, veri
+  klasörleri, ayar şablonları, git); `npx sa upgrade` paketi günceller ve yalnız Katip'in çekirdek dosyalarını
+  yeniler — verinize, ayarlarınıza ve `local/RULES.md`'ye dokunmaz.
 - **Mail arşivi:** IMAP'ten gelen ve giden mailleri ve ekleri çeker; firmaya, fırsata ve projeye bağlar; spam
   ve bültenleri ayıklar. Mail içeriği ve ekler yalnız mailleri çeken bilgisayarda kalır.
 - **Güvenli ek önizleme:** Office dosyaları salt okunur tabloya ya da metne çevrilir, PDF'ler korumalı alanda
@@ -45,4 +51,5 @@ tamamlanınca 0.1.0 olarak yayımlanacak.
 - npm'de paket adı rezervasyonu. Çalışan kod içermez.
 
 [Yayımlanmamış]: https://github.com/katipdesk/katipdesk
+[0.1.0-alpha.0]: https://www.npmjs.com/package/katipdesk/v/0.1.0-alpha.0
 [0.0.1]: https://www.npmjs.com/package/katipdesk/v/0.0.1

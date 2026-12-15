@@ -5,13 +5,9 @@ faturalar, görüşmeler**) tek bir klasörde düz dosyalar olarak toplar. Bu kl
 kullandığınız **AI ajanıyla sohbet ederek** yönetirsiniz. Klasör sizin özel git deponuzdur: her değişiklik
 tarihçeye girer, yedeklenir, yanlışlıkla silinen her şey geri gelir.
 
-> **Durum: geliştirme aşamasında.** Katip bugün bir işletmede günlük olarak kullanılıyor. Başkalarının
-> kurabileceği ilk sürüm (`0.1.0`) hazırlanıyor. npm'deki [`katipdesk`](https://www.npmjs.com/package/katipdesk)
-> paketi şimdilik yalnız ad rezervasyonudur. Sürüm çıkınca haber almak için bu depoda
-> **Watch → Custom → Releases** seçin.
-
-Bu depo **bilgilendirme ve geri bildirim** içindir. Kod npm paketiyle dağıtılır; paket kaynak kodun
-kendisidir, herkes inceleyebilir.
+> **Durum: erken sürüm (0.x).** Katip bir işletmede günlük olarak kullanılıyor; kurulum ve güncelleme
+> komutları yeni. Ön sürümler npm'de `next` etiketiyle yayımlanır. Tanıtım, sürüm notları ve geri bildirim:
+> [github.com/katipdesk/katipdesk](https://github.com/katipdesk/katipdesk).
 
 ## Kimin için
 
@@ -83,20 +79,31 @@ açar ve cevabı Telegram'a gönderir.
 - Ajan kayıt silmez, kesilmiş faturanın kalemini değiştirmez, kendi başına mail göndermez ve hiçbir çıktıyı
   dış servise yüklemez. Bunlar ajan kurallarında yazılıdır; her commit'ten önce denetleyici kontrol eder.
 
-## Kurulum (hazırlanıyor)
-
-`0.1.0` ile hedeflenen kurulum:
-
-```bash
-npx katipdesk init firma-adi
-```
-
-Ardından klasörü VS Code ile açıp ajana `Kurulumu yap, beni başlat` yazarsınız. Git bilgisi gerekmez.
-Güncelleme tek komutla yapılacak ve sizin verinize ya da kurallarınıza dokunmayacak.
+## Kurulum
 
 Gerekenler: [Node.js](https://nodejs.org) 18.17 veya üstü, [git](https://git-scm.com),
 [VS Code](https://code.visualstudio.com) ve bir AI ajan eklentisi. PDF için bilgisayarda Chrome ya da Edge
 olması yeter.
+
+```bash
+npx katipdesk init firma-adi        # ön sürümü denemek için: npx katipdesk@next init firma-adi
+```
+
+Bu komut `firma-adi` klasöründe yeni bir Katip deposu kurar: ajan kuralları, veri klasörleri, ayar
+şablonları ve git deposu. Ardından klasörü VS Code ile açıp ajana **Kurulumu yap, beni başlat** yazarsınız;
+ajan firma bilgilerinizi ve mail hesabınızı soru-cevapla alır, bağlantıyı dener, zamanlayıcıyı kurar.
+Git bilgisi gerekmez. Klasörü kendi **özel (private)** GitHub deponuza göndermeniz önerilir.
+
+## Güncelleme
+
+Ajana **Katip'i güncelle** deyin ya da klasörde çalıştırın:
+
+```bash
+npx sa upgrade
+```
+
+Paket güncellenir ve Katip'in çekirdek kuralları yenilenir. Verinize, ayarlarınıza ve kendi kurallarınıza
+(`local/RULES.md`) dokunulmaz. Değişiklikler: [CHANGELOG](CHANGELOG.md).
 
 ## Yol haritası
 
@@ -109,8 +116,9 @@ olması yeter.
 
 ## Geri bildirim
 
-Soru, hata bildirimi ve öneriler için [Issues](../../issues) bölümünü kullanın. Lütfen issue'lara gerçek
-müşteri adı, mail içeriği ya da parola yazmayın.
+Soru, hata bildirimi ve öneriler için [GitHub Issues](https://github.com/katipdesk/katipdesk/issues) bölümünü kullanın. Lütfen issue'lara gerçek
+müşteri adı, mail içeriği ya da parola yazmayın. Güvenlik açıklarını herkese açık yazmayın:
+[güvenlik politikası](https://github.com/katipdesk/katipdesk/blob/main/SECURITY.md).
 
 ## Lisans
 
@@ -131,5 +139,5 @@ Bağlayıcı olan, [LICENSE](LICENSE) dosyasındaki metindir.
 invoices and meetings live as plain files in your own private git repository, and you manage them by talking
 to the AI coding agent you already use (Claude Code, Copilot, Codex, Gemini CLI, Cursor). It has no server
 and no cloud: mail content stays on your machine. The interface and documents are currently Turkish-first,
-and documents can be issued in English. The first installable release (`npx katipdesk init`) is in
-preparation. License: [FSL-1.1-MIT](LICENSE). Each release becomes MIT after two years.
+and documents can be issued in English. Install with `npx katipdesk init my-desk`, update with
+`npx sa upgrade`. License: [FSL-1.1-MIT](LICENSE). Each release becomes MIT after two years.
