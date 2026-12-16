@@ -1,0 +1,48 @@
+{
+  "name": "katip-workspace",
+  "displayName": "Katip çalışma alanı",
+  "description": "Katip deposu açılınca cockpit'i localhost'tan (canlı sunucu yoksa başlatır) VS Code'un dahili tarayıcısında açar (dahili tarayıcısı olmayan editörde hiçbir şey yapmaz), sol paneli kapatır, sağdaki ajan sohbet panelini gösterir. Başka çalışma alanlarında hiçbir şey yapmaz.",
+  "version": "0.6.0",
+  "publisher": "katipdesk",
+  "license": "MIT",
+  "engines": { "vscode": "^1.100.0" },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "activationEvents": ["workspaceContains:cockpit/index.html", "workspaceContains:node_modules/katipdesk/cockpit/index.html"],
+  "contributes": {
+    "commands": [
+      { "command": "katip.openCockpit", "title": "Katip: Cockpit'i aç" },
+      { "command": "katip.applyLayout", "title": "Katip: Çalışma düzenini uygula" }
+    ],
+    "configuration": {
+      "title": "Katip",
+      "properties": {
+        "katip.startup.openCockpit": {
+          "type": "boolean",
+          "default": true,
+          "description": "Çalışma alanı açılınca cockpit'i dahili tarayıcıda aç."
+        },
+        "katip.startup.hideSideBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Açılışta sol paneli (Explorer, Search…) kapat. Cmd/Ctrl+B ile yeniden açılır."
+        },
+        "katip.startup.showChat": {
+          "type": "boolean",
+          "default": true,
+          "description": "Açılışta sağdaki ikincil paneli (ajan sohbetleri) göster."
+        },
+        "katip.cockpit.startServer": {
+          "type": "boolean",
+          "default": true,
+          "description": "Cockpit'i localhost'tan göstermek için canlı sunucu çalışmıyorsa başlat (bu pencereye bağlı; pencere kapanınca durur). Zamanlayıcı kuruluysa sunucu zaten çalışır."
+        },
+        "katip.cockpit.url": {
+          "type": "string",
+          "default": "",
+          "description": "Boşsa: http://127.0.0.1:<config/automation.json → cockpit.port> (gerekirse sunucu başlatılır; spam/spam değil düğmeleri yalnız orada yazar); başlatılamazsa cockpit/index.html dosyası (file://, salt okunur). Elle adres de yazılabilir."
+        }
+      }
+    }
+  }
+}

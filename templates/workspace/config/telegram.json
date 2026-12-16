@@ -1,0 +1,10 @@
+{
+  "$comment": "Telegram botu (sırsız). Token ve izin listesi .env'de. Ayrıntı: core/modules/telegram/telegram.md. Değişince bot servisini yeniden başlatın: node bin/sa.mjs schedule install",
+  "enabled": false,
+  "agent": {
+    "$comment": "Serbest mesajı işleyen ajan; istem stdin'den verilir. Başsız ajan izin soramaz: yetki burada sınırlanır. Boş (null) = yalnız hazır komutlar.",
+    "command": null,
+    "timeoutMinutes": 15
+  },
+  "ack": true
+}

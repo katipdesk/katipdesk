@@ -6,7 +6,7 @@ kullandığınız **AI ajanıyla sohbet ederek** yönetirsiniz. Klasör sizin ö
 tarihçeye girer, yedeklenir, yanlışlıkla silinen her şey geri gelir.
 
 > **Durum: erken sürüm (0.x).** Katip bir işletmede günlük olarak kullanılıyor; kurulum ve güncelleme
-> komutları yeni. Ön sürümler npm'de `next` etiketiyle yayımlanır. Tanıtım, sürüm notları ve geri bildirim:
+> komutları yeni. Ön sürümler npm'de `next` etiketiyle yayımlanır. Kaynak kod, sürüm notları ve geri bildirim:
 > [github.com/katipdesk/katipdesk](https://github.com/katipdesk/katipdesk).
 
 ## Kimin için
@@ -73,6 +73,10 @@ açar ve cevabı Telegram'a gönderir.
 
 ## Verileriniz ve gizlilik
 
+- **Git, ajana karşı güvenlik katmanıdır.** Ajanın yaptığı her değişiklik git'e commit olarak kaydedilir: kim,
+  ne zaman, neyi değiştirdi, hepsi tarihçede görünür. Ajan geçmişi yeniden yazamaz (`--force` push, `amend`,
+  `reset --hard` kurallarda yasaktır), kayıt silmez; yanlış bir düzenleme ya da yapay zekânın sildiği bir dosya
+  tek komutla eski hâline döner. Ajan her işin sonunda ne yaptığını `docs/AGENT-LOG.md` günlüğüne de yazar.
 - Verileriniz **sizin** bilgisayarınızda ve **sizin** özel deponuzda durur. Katip'in sunucusu yoktur.
 - Mail içeriği ve ekleri depoya bile gitmez, yalnız mailleri çeken bilgisayarda kalır.
 - Parolalar yalnız `.env` dosyasında durur; bu dosya hiçbir zaman commit'lenmez.
@@ -116,7 +120,9 @@ Paket güncellenir ve Katip'in çekirdek kuralları yenilenir. Verinize, ayarlar
 
 ## Geri bildirim
 
-Soru, hata bildirimi ve öneriler için [GitHub Issues](https://github.com/katipdesk/katipdesk/issues) bölümünü kullanın. Lütfen issue'lara gerçek
+Soru, hata bildirimi ve öneriler için [GitHub Issues](https://github.com/katipdesk/katipdesk/issues) bölümünü kullanın.
+GitHub'daki kod, her sürümde npm paketinden birebir aktarılır; geliştirme ayrı bir depoda yürüdüğü için pull
+request'leri doğrudan birleştiremiyoruz — düzeltme önerinizi issue olarak açın. Lütfen issue'lara gerçek
 müşteri adı, mail içeriği ya da parola yazmayın. Güvenlik açıklarını herkese açık yazmayın:
 [güvenlik politikası](https://github.com/katipdesk/katipdesk/blob/main/SECURITY.md).
 
@@ -138,6 +144,7 @@ Bağlayıcı olan, [LICENSE](LICENSE) dosyasındaki metindir.
 **Katip** is a local-first sales desk for small B2B and export businesses. Mail, customers, deals, quotes,
 invoices and meetings live as plain files in your own private git repository, and you manage them by talking
 to the AI coding agent you already use (Claude Code, Copilot, Codex, Gemini CLI, Cursor). It has no server
-and no cloud: mail content stays on your machine. The interface and documents are currently Turkish-first,
+and no cloud: mail content stays on your machine. Git is the safety net against the AI: every change the
+agent makes is a commit, history is never rewritten, and anything the agent deletes can be restored. The interface and documents are currently Turkish-first,
 and documents can be issued in English. Install with `npx katipdesk init my-desk`, update with
 `npx sa upgrade`. License: [FSL-1.1-MIT](LICENSE). Each release becomes MIT after two years.

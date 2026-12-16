@@ -1,0 +1,1369 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Satış Cockpit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!--
+  Satış cockpit'i — veri cockpit/data.js'den gelir (node bin/sa.mjs cockpit build üretir).
+  http (node bin/sa.mjs cockpit serve): SSE ile canlı. file://: data.js 4 sn'de bir yeniden okunur.
+  Sayfa yenilenmez; yalnız değişen veri yeniden çizilir. Ayrıntı: core/modules/cockpit/cockpit.md
+-->
+<style>
+:root{
+  --bg:#f3f4f2; --surface:#ffffff; --surface-2:#eaece9; --ink:#1b1f1e; --ink-2:#4a5250; --muted:#6b736f; --line:#d8ddda; --line-2:#c3cac6;
+  --accent:#0f6e7a; --accent-ink:#ffffff; --accent-soft:#dceef0;
+  --ok:#1f8a4c; --warn:#c2811a; --err:#cf3f3f; --info:#2563c9; --violet:#8a4fbf; --remote:#c2417a;
+  --flash:#fff1b8;
+  --shadow:0 12px 32px rgba(20,30,28,.16);
+  --radius:6px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#151918; --surface:#1e2423; --surface-2:#252c2b; --ink:#e6e9e7; --ink-2:#c2c8c5; --muted:#97a09d; --line:#2f3836; --line-2:#3d4745;
+    --accent:#4fb3c0; --accent-ink:#0f1b1d; --accent-soft:#1d3336;
+    --ok:#4fc47f; --warn:#e5a63a; --err:#f26d6d; --info:#6d9eff; --violet:#b48cf0; --remote:#f07aae;
+    --flash:#4a4322;
+    --shadow:0 12px 32px rgba(0,0,0,.5);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#151918; --surface:#1e2423; --surface-2:#252c2b; --ink:#e6e9e7; --ink-2:#c2c8c5; --muted:#97a09d; --line:#2f3836; --line-2:#3d4745;
+  --accent:#4fb3c0; --accent-ink:#0f1b1d; --accent-soft:#1d3336;
+  --ok:#4fc47f; --warn:#e5a63a; --err:#f26d6d; --info:#6d9eff; --violet:#b48cf0; --remote:#f07aae;
+  --flash:#4a4322;
+  --shadow:0 12px 32px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{font-family:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;font-weight:600;letter-spacing:.01em;text-wrap:balance;margin:0}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+a{color:var(--accent)}
+button,select,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+
+#app{min-height:100%;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:10px;min-width:0}
+.brand h1{font-size:22px;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap}
+.brand .sub{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live{display:inline-flex;align-items:center;gap:8px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:12px;background:var(--surface);white-space:nowrap}
+.live .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.live.server .dot{background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pulse 2.4s infinite}
+.live.file .dot{background:var(--info)}
+.live.down{border-color:var(--err)} .live.down .dot{background:var(--err)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 60%,transparent)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.fresh{font-size:12px;color:var(--muted);white-space:nowrap}
+.fresh b{color:var(--ink-2);font-weight:500}
+.fresh .bad{color:var(--err)}
+.btn{border:1px solid var(--line-2);background:var(--surface);padding:5px 11px;border-radius:var(--radius);cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.search{position:relative;margin-left:auto;min-width:240px;flex:0 1 380px}
+.search input{width:100%;padding:7px 12px 7px 32px;border:1px solid var(--line-2);border-radius:999px;background:var(--bg)}
+.search .ico{position:absolute;left:11px;top:7px;color:var(--muted);font-size:14px}
+.search .drop{position:absolute;top:38px;left:0;right:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);max-height:380px;overflow:auto;z-index:30}
+.search .drop button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.search .drop button:hover,.search .drop button.active{background:var(--accent-soft)}
+.search .drop small{display:block;color:var(--muted)}
+.search .drop .k{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-right:6px}
+
+.tabs{display:flex;gap:2px;padding:0 18px;background:var(--surface);border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}
+.tabs button{border:0;background:none;padding:10px 14px;cursor:pointer;color:var(--muted);font-family:"Barlow Semi Condensed",system-ui,sans-serif;font-size:15px;font-weight:600;letter-spacing:.03em;text-transform:uppercase;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button .n{font-family:"IBM Plex Mono",monospace;font-size:11px;font-weight:400;margin-left:5px;text-transform:none;letter-spacing:0}
+.tabs button .n.alert{color:var(--err);font-weight:500}
+.tabs button.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tabs button:hover{color:var(--ink)}
+
+main{flex:1;padding:18px;max-width:1600px;width:100%;margin:0 auto}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.tile .v{font-family:"Barlow Semi Condensed",system-ui,sans-serif;font-size:30px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile .v.multi{font-size:21px}
+.tile .h{font-size:12px;color:var(--ink-2)}
+.tile.alert .v{color:var(--err)} .tile.warn .v{color:var(--warn)} .tile.good .v{color:var(--ok)}
+.tile.click{cursor:pointer} .tile.click:hover{border-color:var(--accent)}
+.cols2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;align-items:start}
+section.block{margin-top:22px}
+section.block>h2,.card>h2{font-size:18px;margin-bottom:8px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+section.block>h2 small,.card>h2 small{font-weight:400;color:var(--muted);font-size:12px;font-family:"IBM Plex Sans",sans-serif;letter-spacing:0;text-transform:none}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:500;white-space:nowrap;border:1px solid currentColor;line-height:1.6;color:var(--ink-2)}
+.pill.ok{color:var(--ok)} .pill.warn{color:var(--warn)} .pill.err{color:var(--err)} .pill.info{color:var(--info)} .pill.violet{color:var(--violet)} .pill.muted{color:var(--muted)} .pill.accent{color:var(--accent)}
+.pill.solid{background:var(--surface-2);border-color:transparent}
+table.data{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);font-size:13px}
+table.data th{text-align:left;font-family:"Barlow Semi Condensed",system-ui,sans-serif;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);background:var(--surface-2);white-space:nowrap}
+table.data td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+table.data tr:last-child td{border-bottom:0}
+table.data tr.row{cursor:pointer}
+table.data tr.row:hover td{background:var(--accent-soft)}
+table.data td.num,table.data th.num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+table.data td small{display:block;color:var(--muted)}
+.tblwrap{overflow-x:auto;border-radius:var(--radius)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
+.chips .lbl{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
+.chip{border:1px solid var(--line-2);background:var(--surface);border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer}
+.chip .n{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);margin-left:4px}
+.chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)} .chip.on .n{color:inherit;opacity:.8}
+.chips select,.chips input{border:1px solid var(--line-2);background:var(--surface);border-radius:999px;padding:2px 10px;font-size:12px}
+.chips input{min-width:180px}
+.empty{color:var(--muted);font-style:italic;padding:10px 0}
+.empty.box{background:var(--surface);border:1px dashed var(--line-2);border-radius:var(--radius);padding:18px;text-align:center}
+.muted{color:var(--muted)} .small{font-size:12px} .err-t{color:var(--err)} .warn-t{color:var(--warn)} .ok-t{color:var(--ok)}
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.list li{display:flex;gap:10px;align-items:flex-start;padding:7px 2px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}
+.list li:last-child{border-bottom:0}
+.list li:hover{background:var(--accent-soft)}
+.list li .when{flex:0 0 74px;font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--muted);padding-top:1px}
+.list li .what{flex:1;min-width:0}
+.list li .what small{display:block;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list li .side{flex:0 0 auto;text-align:right}
+.att{display:flex;flex-direction:column;gap:6px}
+.att .grp{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:8px}
+
+/* huni */
+.board{display:flex;gap:12px;overflow-x:auto;padding-bottom:10px;align-items:flex-start}
+.col{flex:0 0 272px;background:var(--surface-2);border-radius:var(--radius);padding:8px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 190px)}
+.col.closed{flex-basis:220px;opacity:.85}
+.col>header{display:flex;flex-direction:column;gap:2px;padding:2px 4px 6px;border-bottom:2px solid var(--line-2)}
+.col>header h3{font-size:16px;display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:.03em}
+.col>header h3 .n{font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:400;color:var(--muted)}
+.col>header .t{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.col .cards{display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+.dcard{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--line-2);border-radius:var(--radius);padding:8px 10px;cursor:pointer;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.dcard:hover{border-color:var(--accent)}
+.dcard.overdue{border-left-color:var(--err)} .dcard.stale{border-left-color:var(--warn)} .dcard.ok{border-left-color:var(--ok)}
+.dcard .tt{font-weight:600;line-height:1.3}
+.dcard .co{color:var(--muted);font-size:12px}
+.dcard .am{font-family:"Barlow Semi Condensed",sans-serif;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
+.dcard .ns{font-size:12px;color:var(--ink-2)}
+
+/* çekmece */
+#drawer{position:fixed;top:0;right:0;height:100%;width:min(660px,100%);background:var(--surface);border-left:1px solid var(--line);box-shadow:var(--shadow);z-index:40;display:flex;flex-direction:column}
+#drawer .dh{padding:14px 18px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+#drawer .dh .top-row{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+#drawer .dh h2{font-size:21px;line-height:1.2}
+#drawer .dh .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#drawer .db{flex:1;overflow:auto;padding:12px 18px 40px}
+#drawer .db h3{font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin:16px 0 6px}
+.path{font-family:"IBM Plex Mono",monospace;font-size:11px;color:var(--muted);word-break:break-all}
+.x{border:0;background:none;font-size:24px;line-height:1;cursor:pointer;color:var(--muted);padding:2px 6px}
+.x:hover{color:var(--ink)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;overflow-wrap:anywhere}
+pre.mail{white-space:pre-wrap;font:13px/1.55 "IBM Plex Sans",sans-serif;background:var(--surface-2);padding:10px 12px;border-radius:4px;margin:0;overflow-wrap:anywhere}
+.tl{border-left:2px solid var(--line-2);padding-left:14px;margin-left:6px;display:flex;flex-direction:column;gap:10px}
+.tl .e{position:relative;font-size:13px;cursor:default}
+.tl .e.click{cursor:pointer}
+.tl .e::before{content:"";position:absolute;left:-20px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--line-2);border:2px solid var(--surface)}
+.tl .e.mail::before{background:var(--info)} .tl .e.act::before{background:var(--accent)} .tl .e.doc::before{background:var(--violet)} .tl .e.deal::before{background:var(--ok)}
+.tl .e .meta{display:flex;gap:8px;color:var(--muted);font-size:12px;flex-wrap:wrap;align-items:center}
+.tl .e .meta .d{font-family:"IBM Plex Mono",monospace;color:var(--ink-2)}
+.tl .e .ttl{font-weight:600;margin:1px 0}
+.tl .e .txt{color:var(--ink-2)}
+.btn.sm{padding:2px 9px;font-size:12px;white-space:nowrap}
+.btn.bad:hover{border-color:var(--err);color:var(--err)}
+.btn.good:hover{border-color:var(--ok);color:var(--ok)}
+.btn[disabled]{opacity:.55;cursor:progress}
+.acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+.folder-note{font-size:12px;color:var(--muted);margin:-4px 0 10px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:min(620px,calc(100% - 32px));background:var(--ink);color:var(--surface);padding:10px 14px;border-radius:var(--radius);box-shadow:var(--shadow);font-size:13px;z-index:60;border-left:4px solid var(--info)}
+#toast.ok{border-left-color:var(--ok)} #toast.err{border-left-color:var(--err)} #toast.warn{border-left-color:var(--warn)}
+#toast a{color:inherit;text-decoration:underline}
+/* ek önizleme — ayrıntı core/modules/mail/mail-preview.md */
+#viewer{position:fixed;inset:0;z-index:50;background:color-mix(in srgb,#000 45%,transparent);display:flex;justify-content:center;padding:24px}
+#viewer .vbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);width:min(1200px,100%);display:flex;flex-direction:column;min-height:0;min-width:0}
+#viewer .vh{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#viewer .vh h2{font-size:18px;line-height:1.25;flex:1;min-width:0;overflow-wrap:anywhere}
+#viewer .vflags{padding:8px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px;font-size:12px;background:var(--surface-2)}
+#viewer .vb{flex:1;overflow:auto;min-height:0;padding:12px 14px}
+#viewer .vb.pdf{padding:0;overflow:hidden;display:flex}
+#viewer iframe{border:0;flex:1;width:100%;min-height:0;background:#3b3e42}
+#viewer img{max-width:100%;height:auto;display:block;margin:0 auto;background:repeating-conic-gradient(var(--surface-2) 0 25%,var(--surface) 0 50%) 0 0/16px 16px}
+.sheettabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+table.sheet{border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;background:var(--surface)}
+table.sheet th{background:var(--surface-2);color:var(--muted);font-weight:500;padding:2px 6px;border:1px solid var(--line);position:sticky;top:0;z-index:1}
+table.sheet th.rn{position:sticky;left:0;text-align:right;z-index:2}
+table.sheet tbody th.rn{z-index:1}
+table.sheet td{border:1px solid var(--line);padding:2px 6px;white-space:pre-wrap;max-width:360px;vertical-align:top;overflow-wrap:anywhere}
+table.sheet td.n{text-align:right;white-space:nowrap}
+.docv p{margin:0 0 8px;white-space:pre-wrap;max-width:80ch}
+.docv table{border-collapse:collapse;margin:0 0 12px;font-size:13px}
+.docv td{border:1px solid var(--line);padding:4px 8px;vertical-align:top;white-space:pre-wrap}
+@media (max-width:760px){#viewer{padding:0} #viewer .vbox{border-radius:0;border:0}}
+#toast code{background:color-mix(in srgb,var(--surface) 18%,transparent);padding:0 4px;border-radius:3px}
+.contacts{display:flex;flex-direction:column;gap:6px}
+.contacts .c{background:var(--surface-2);border-radius:4px;padding:6px 10px;font-size:13px}
+.contacts .c small{color:var(--muted)}
+
+/* takvim */
+.calbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.calbar h2{font-size:22px;min-width:0;text-transform:capitalize;padding:0 4px}
+.calbar .chips{margin:0 0 0 auto}
+.chip.cat.on{background:var(--surface-2);color:var(--ink);border-color:var(--line-2)} .chip.cat.on .n{color:var(--muted)}
+.chip.cat:not(.on){opacity:.55;text-decoration:line-through}
+.callay{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:14px;align-items:start}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--line);gap:1px;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.cal .wd{background:var(--surface-2);font-family:"Barlow Semi Condensed",system-ui,sans-serif;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:5px 8px}
+.cal .cell{background:var(--surface);min-height:104px;padding:4px 5px 6px;display:flex;flex-direction:column;gap:2px;cursor:pointer;min-width:0}
+.cal .cell:hover{background:var(--accent-soft)}
+.cal .cell.out{background:var(--bg)} .cal .cell.out .dn{color:var(--muted)}
+.cal .cell.we{background:color-mix(in srgb,var(--surface) 70%,var(--surface-2))}
+.cal .cell.sel{box-shadow:inset 0 0 0 2px var(--accent)}
+.cal .dn{font-family:"IBM Plex Mono",monospace;font-size:12px;color:var(--ink-2);align-self:flex-start;padding:0 4px;border-radius:999px}
+.cal .cell.today .dn{background:var(--accent);color:var(--accent-ink)}
+.cal .ev{font-size:11.5px;line-height:1.35;padding:1px 5px;border-left:3px solid var(--line-2);background:var(--surface-2);border-radius:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal .ev:hover{outline:1px solid var(--accent)}
+.cal .ev .tm{font-family:"IBM Plex Mono",monospace;font-size:10.5px;color:var(--muted);margin-right:3px}
+.cal .ev.planned{background:transparent;border-style:dashed;border-top:1px dashed var(--line-2);border-right:1px dashed var(--line-2);border-bottom:1px dashed var(--line-2)}
+.cal .ev.done{opacity:.6} .cal .ev.done.c-is,.cal .ev.done.c-talep{text-decoration:line-through}
+.cal .ev.late{color:var(--err)}
+.cal .more{font-size:11px;color:var(--muted);padding-left:5px}
+.c-gorusme{border-left-color:var(--accent)!important} .lg.c-gorusme{background:var(--accent)}
+.c-talep{border-left-color:var(--violet)!important} .lg.c-talep{background:var(--violet)}
+.c-is{border-left-color:var(--info)!important} .lg.c-is{background:var(--info)}
+.c-firsat{border-left-color:var(--ok)!important} .lg.c-firsat{background:var(--ok)}
+.c-belge{border-left-color:var(--warn)!important} .lg.c-belge{background:var(--warn)}
+.c-proje{border-left-color:var(--muted)!important} .lg.c-proje{background:var(--muted)}
+.t-call,.t-email{border-left-color:var(--remote)!important} .lg.t-remote{background:var(--remote)}
+.t-note{border-left-color:var(--muted)!important}
+/* görüşme satırı hafif boyalı: ziyaret/toplantı turkuaz, telefon/e-posta pembe — hücrede firma adı okunur */
+.cal .ev.c-gorusme{background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.cal .ev.t-call,.cal .ev.t-email{background:color-mix(in srgb,var(--remote) 14%,var(--surface))}
+.cal .ev.t-note{background:var(--surface-2)}
+.callegend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+.lg{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:2px;vertical-align:baseline}
+.list li.evrow{border-left:3px solid var(--line-2);padding-left:8px}
+.list li.evrow.late .what{color:var(--err)}
+
+/* canlı vurgu */
+@keyframes flash{0%{background:var(--flash)}100%{background:transparent}}
+.flash{animation:flash 2.6s ease-out}
+tr.flash td{animation:flash 2.6s ease-out}
+.tile.flash,.dcard.flash,.card.flash{animation:flash 2.6s ease-out}
+
+@media (max-width:760px){
+  .top{padding:8px 12px;gap:8px} main{padding:12px 16px} .search{min-width:0;flex:1 1 100%;margin-left:0}
+  .brand h1{font-size:19px} .tabs{padding:0 8px} .tabs button{padding:9px 10px;font-size:14px}
+  .cols2{grid-template-columns:1fr} .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tile .v{font-size:24px} .tile .v.multi{font-size:17px}
+  .col{flex-basis:84vw;max-height:none} .col.closed{flex-basis:70vw}
+  .hide-sm{display:none}
+  .list li .when{flex-basis:58px}
+  .callay{grid-template-columns:minmax(0,1fr)}
+  .calbar .chips{margin:0;flex:1 1 100%}
+  .cal .cell{min-height:52px;padding:3px 2px}
+  .cal .wd{padding:4px 2px;text-align:center;font-size:11px}
+  .cal .ev{font-size:10.5px;line-height:1.25;padding:1px 2px 1px 3px;border-left-width:2px;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .cal .ev .tm,.cal .ev .ty{display:none} .cal .more{font-size:10px;padding-left:2px}
+  .calbar h2{font-size:19px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <h1>Satış Cockpit</h1>
+      <span class="sub" id="seller"></span>
+    </div>
+    <span class="live" id="live" title=""><span class="dot"></span><span id="live-txt">bekleniyor</span></span>
+    <span class="fresh" id="fresh"></span>
+    <div class="search">
+      <span class="ico">⌕</span>
+      <input id="q" type="search" placeholder="Firma, kişi, fırsat, belge, mail ara… (/)" autocomplete="off" aria-label="Ara">
+      <div class="drop" id="qdrop" hidden></div>
+    </div>
+  </header>
+  <nav class="tabs" id="tabs" aria-label="Görünümler"></nav>
+  <main id="view"><p class="empty">Veri yükleniyor…</p></main>
+  <aside id="drawer" hidden aria-label="Ayrıntı"></aside>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+
+<script src="data.js"></script>
+<script>
+(() => {
+'use strict';
+
+// ================================================================ temel yardımcılar
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) n.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return n;
+};
+
+const T = {
+  docType: { quote: 'Teklif', proforma: 'Proforma', invoice: 'Fatura', 'packing-list': 'Çeki listesi' },
+  docStatus: { draft: 'Taslak', issued: 'Kesildi', sent: 'Gönderildi', accepted: 'Kabul', paid: 'Ödendi', cancelled: 'İptal' },
+  docStatusCls: { draft: 'muted', issued: 'info', sent: 'info', accepted: 'ok', paid: 'ok', cancelled: 'muted' },
+  coType: { customer: 'Müşteri', prospect: 'Aday', supplier: 'Tedarikçi', partner: 'İş ortağı' },
+  coTypeCls: { customer: 'ok', prospect: 'info', supplier: 'violet', partner: 'accent' },
+  act: { call: 'Telefon', meeting: 'Toplantı', visit: 'Ziyaret', fair: 'Fuar', note: 'Not', email: 'E-posta' },
+  prio: { low: 'Düşük', normal: 'Normal', high: 'Yüksek' },
+  prioCls: { low: 'muted', normal: '', high: 'err' },
+  taskStatus: { open: 'Açık', done: 'Bitti', cancelled: 'İptal' },
+  taskType: { todo: 'İş', request: 'Talep' },
+  projStatus: { planned: 'Planlandı', active: 'Sürüyor', 'on-hold': 'Beklemede', done: 'Tamamlandı', cancelled: 'İptal' },
+  projStatusCls: { planned: 'info', active: 'ok', 'on-hold': 'warn', done: 'muted', cancelled: 'muted' },
+  ctxBy: { ref: 'konuda no', thread: 'yazışma zinciri', keyword: 'anahtar kelime' },
+  mailState: { unmatched: 'Eşleşmeyen', linked: 'Bağlı', ignored: 'Yok sayıldı', triaged: 'İncelendi' },
+  mailStateCls: { unmatched: 'warn', linked: 'ok', ignored: 'muted', triaged: 'info' },
+  bucket: { overdue: 'Gecikmiş', today: 'Bugün', week: 'Bu hafta', later: 'Sonra', done: 'Kapananlar' },
+  actStatus: { planned: 'Planlandı', done: 'Yapıldı', cancelled: 'İptal' },
+  actStatusCls: { planned: 'info', done: 'muted', cancelled: 'muted' },
+  cal: { gorusme: 'Görüşme', talep: 'Talep', is: 'İş', firsat: 'Fırsat adımı', belge: 'Belge vadesi', proje: 'Proje' },
+};
+
+const fmtNum = (n, d = 0) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: d, minimumFractionDigits: 0 }).format(Number(n) || 0);
+function money(amount, cur, digits = 0) {
+  if (amount == null) return '—';
+  try { return new Intl.NumberFormat('tr-TR', { style: 'currency', currency: cur, maximumFractionDigits: digits, minimumFractionDigits: digits }).format(amount); }
+  catch { return `${fmtNum(amount, digits)} ${cur && cur !== '—' ? cur : ''}`.trim(); }
+}
+/** Para birimi başına torba → satırlar */
+function bagLines(bag) {
+  const ks = Object.keys(bag || {}).filter((k) => Math.abs(bag[k]) > 0.004);
+  return ks.length ? ks.sort().map((k) => money(bag[k], k)) : ['—'];
+}
+const bagText = (bag) => bagLines(bag).join(' · ');
+const curYear = () => (D?.today || '').slice(0, 4);
+function fmtDay(s) {
+  if (!s) return '—';
+  const d = new Date(String(s).length <= 10 ? s + 'T12:00:00' : s);
+  if (isNaN(d)) return s;
+  const o = { day: '2-digit', month: 'short' };
+  if (String(s).slice(0, 4) !== curYear()) o.year = 'numeric';
+  return d.toLocaleDateString('tr-TR', o);
+}
+function fmtDT(s) {
+  if (!s) return '—';
+  const d = new Date(s); if (isNaN(d)) return s;
+  return d.toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', ...(String(s).slice(0, 4) !== curYear() ? { year: 'numeric' } : {}) });
+}
+const dayDiff = (a, b) => Math.round((Date.parse(String(a).slice(0, 10)) - Date.parse(String(b).slice(0, 10))) / 86400000);
+function rel(s) {
+  if (!s || !D) return '';
+  const n = dayDiff(D.today, s);
+  if (n === 0) return 'bugün';
+  if (n === 1) return 'dün';
+  if (n === -1) return 'yarın';
+  return n > 0 ? `${n} gün önce` : `${-n} gün sonra`;
+}
+const pill = (txt, cls = '', title) => el('span', { class: `pill ${cls}`, title }, txt);
+const fmtSize = (b) => b == null ? '' : b > 1048576 ? `${fmtNum(b / 1048576, 1)} MB` : `${fmtNum(b / 1024, 0)} KB`;
+const who = (p) => p ? (p.name ? `${p.name} <${p.address}>` : p.address) : '—';
+const whoShort = (p) => p ? (p.name || p.address) : '—';
+
+// ================================================================ durum
+let D = null;
+let IDX = null;
+let changed = new Set(); // son veri değişiminde değişen anahtarlar (flash)
+const state = {
+  tab: 'ozet', drawer: null, // {kind, id}
+  f: { coType: 'all', coCountry: '', coText: '', mailState: 'all', mailAcc: '', mailDir: '', mailFolder: 'inbox', docType: 'all', docText: '', taskDone: false,
+    calMonth: null, calDay: null, calHide: {} },
+};
+const TABS = [
+  ['ozet', 'Özet'], ['takvim', 'Takvim'], ['huni', 'Huni'], ['projeler', 'Projeler'], ['firmalar', 'Firmalar'], ['takip', 'Takip'],
+  ['mailler', 'Mailler'], ['belgeler', 'Belgeler'], ['gunluk', 'Günlük'],
+];
+
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  const t = p.get('t'); if (t && TABS.some(([k]) => k === t)) state.tab = t;
+  const k = p.get('k'), i = p.get('i');
+  state.drawer = k && i ? { kind: k, id: i } : null;
+  state.f.mailFolder = ['spam', 'bulk'].includes(p.get('f')) ? p.get('f') : 'inbox';
+  if (/^\d{4}-\d{2}$/.test(p.get('m') || '')) state.f.calMonth = p.get('m');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(p.get('d') || '')) state.f.calDay = p.get('d');
+}
+function writeHash() {
+  const p = new URLSearchParams();
+  p.set('t', state.tab);
+  if (state.tab === 'mailler' && state.f.mailFolder !== 'inbox') p.set('f', state.f.mailFolder);
+  if (state.tab === 'takvim' && state.f.calMonth) { p.set('m', state.f.calMonth); if (state.f.calDay) p.set('d', state.f.calDay); }
+  if (state.drawer) { p.set('k', state.drawer.kind); p.set('i', state.drawer.id); }
+  const h = '#' + p.toString();
+  if (location.hash !== h) history.replaceState(null, '', h);
+}
+
+// ================================================================ indeks + değişim tespiti
+function buildIndex(d) {
+  const by = (arr, key) => new Map((arr || []).map((x) => [x[key], x]));
+  return {
+    company: by(d.companies, 'id'), deal: by(d.deals, 'id'), project: by(d.projects, 'id'), task: by(d.tasks, 'id'),
+    mail: by(d.mails, 'id'), doc: by(d.documents, 'number'), act: by(d.activities, 'id'),
+  };
+}
+function signatures(d) {
+  const m = new Map();
+  const put = (k, v) => m.set(k, JSON.stringify(v));
+  (d.companies || []).forEach((x) => put('company:' + x.id, x));
+  (d.deals || []).forEach((x) => put('deal:' + x.id, x));
+  (d.projects || []).forEach((x) => put('project:' + x.id, x));
+  (d.tasks || []).forEach((x) => put('task:' + x.id, x));
+  (d.mails || []).forEach((x) => put('mail:' + x.id, x));
+  (d.spam?.items || []).forEach((x) => put('spam:' + x.key, x));
+  (d.documents || []).forEach((x) => put('doc:' + x.number, x));
+  (d.activities || []).forEach((x) => put('act:' + x.id, x));
+  Object.entries(d.kpi || {}).forEach(([k, v]) => put('kpi:' + k, v));
+  (d.stages || []).forEach((s) => put('stage:' + s.id, [s.count, s.totals]));
+  return m;
+}
+let SIG = new Map();
+
+function applyData(next, source) {
+  if (!next || typeof next !== 'object') return;
+  if (D && next.hash === D.hash) { D.generatedAt = next.generatedAt; renderTop(); return; }
+  const first = !D;
+  const sig = signatures(next);
+  changed = new Set();
+  if (!first) for (const [k, v] of sig) if (SIG.get(k) !== v) changed.add(k);
+  SIG = sig;
+  D = next; IDX = buildIndex(D);
+  render({ preserve: !first });
+  if (!first) setTimeout(() => { changed = new Set(); }, 2800);
+}
+
+// ================================================================ canlılık
+let liveMode = 'wait';
+function setLive(mode, title) {
+  liveMode = mode;
+  const n = $('#live');
+  n.className = `live ${mode}`;
+  $('#live-txt').textContent = { server: 'canlı (sunucu)', file: 'dosya izleniyor', down: 'bağlantı koptu', wait: 'bekleniyor' }[mode];
+  n.title = title || {
+    server: 'Yerel sunucu veri değişince anında gönderir (SSE).',
+    file: 'Sayfa dosyadan açıldı; data.js 4 sn\'de bir okunur. Veriyi güncel tutmak için zamanlayıcı ya da `node bin/sa.mjs cockpit serve` çalışmalı.',
+    down: 'Sunucuya ulaşılamıyor ya da data.js okunamadı. `node bin/sa.mjs cockpit serve` ile başlatın.',
+  }[mode] || '';
+}
+function startLive() {
+  if (location.protocol.startsWith('http') && 'EventSource' in window) {
+    const es = new EventSource('events');
+    es.addEventListener('hello', (e) => {
+      setLive('server');
+      const h = JSON.parse(e.data);
+      if (!D || h.hash !== D.hash) fetch('api/data', { cache: 'no-store' }).then((r) => r.json()).then((d) => applyData(d)).catch(() => {});
+    });
+    es.addEventListener('data', (e) => { setLive('server'); applyData(JSON.parse(e.data)); });
+    es.onopen = () => setLive('server');
+    es.onerror = () => setLive('down');
+  } else {
+    const poll = () => {
+      const s = document.createElement('script');
+      s.src = 'data.js?t=' + Date.now();
+      s.onload = () => { s.remove(); setLive('file'); applyData(window.__COCKPIT__); };
+      s.onerror = () => { s.remove(); setLive('down'); };
+      document.head.append(s);
+    };
+    setLive(window.__COCKPIT__ ? 'file' : 'down');
+    setInterval(poll, 4000);
+  }
+}
+
+// ================================================================ üst çubuk
+function renderTop() {
+  if (!D) return;
+  $('#seller').textContent = D.seller?.shortName || D.seller?.name || '';
+  const f = $('#fresh');
+  const kids = [el('span', {}, 'veri ', el('b', { title: D.generatedAt }, fmtDT(D.generatedAt)))];
+  const ls = D.lastSync;
+  if (ls) {
+    const bad = ls.ok === false || (ls.errors && ls.errors.length);
+    kids.push(' · senkron ', el('b', { class: bad ? 'bad' : '', title: bad ? (ls.errors || []).join('\n') : (ls.finishedAt || ls.startedAt) }, fmtDT(ls.finishedAt || ls.startedAt) + (bad ? ' ⚠' : '')));
+  } else kids.push(' · ', el('span', { title: 'Henüz senkron koşmadı: node bin/sa.mjs sync' }, 'senkron yok'));
+  f.replaceChildren(...kids);
+}
+
+function renderTabs() {
+  const k = D.kpi || {};
+  const counts = {
+    takvim: [k.calendarToday ? `${k.calendarToday} bugün` : '', ''],
+    huni: [k.openDeals, k.staleDeals ? 'alert' : ''],
+    projeler: [k.activeProjects || '', ''],
+    firmalar: [D.companies.length, ''],
+    takip: [k.overdueTasks + k.todayTasks + k.weekTasks, k.overdueTasks ? 'alert' : ''],
+    mailler: [k.unmatchedMails ? `${k.unmatchedMails} yeni` : D.mails.length, k.unmatchedMails ? 'alert' : ''],
+    belgeler: [D.documents.length, k.overdueInvoices ? 'alert' : ''],
+    gunluk: [D.errors.length ? `${D.errors.length} hata` : '', D.errors.length ? 'alert' : ''],
+  };
+  $('#tabs').replaceChildren(...TABS.map(([key, label]) => {
+    const c = counts[key];
+    return el('button', { type: 'button', class: state.tab === key ? 'active' : '', onclick: () => go(key) },
+      label, c && c[0] !== '' && c[0] != null ? el('span', { class: `n ${c[1]}` }, c[0]) : null);
+  }));
+}
+
+function go(tab) { state.tab = tab; window.scrollTo(0, 0); render(); }
+
+// ================================================================ ana çizim
+function render({ preserve = false } = {}) {
+  if (!D) return;
+  // Odak, seçim ve kaydırma korunur (canlı güncelleme kullanıcıyı yerinden oynatmasın)
+  const act = document.activeElement;
+  const focusId = act && act.id && act !== document.body ? act.id : null;
+  const sel = focusId && 'selectionStart' in act ? [act.selectionStart, act.selectionEnd] : null;
+  const sy = window.scrollY;
+  const dbScroll = $('#drawer .db')?.scrollTop || 0;
+  const boardScroll = $('.board')?.scrollLeft || 0;
+  const colScroll = [...document.querySelectorAll('.col .cards')].map((c) => c.scrollTop);
+
+  renderTop();
+  renderTabs();
+  const view = ({ ozet: vOzet, takvim: vTakvim, huni: vHuni, projeler: vProjeler, firmalar: vFirmalar, takip: vTakip, mailler: vMailler, belgeler: vBelgeler, gunluk: vGunluk }[state.tab] || vOzet)();
+  $('#view').replaceChildren(view);
+  renderDrawer();
+  writeHash();
+
+  if (preserve) {
+    window.scrollTo(0, sy);
+    const db = $('#drawer .db'); if (db) db.scrollTop = dbScroll;
+    const b = $('.board'); if (b) b.scrollLeft = boardScroll;
+    document.querySelectorAll('.col .cards').forEach((c, i) => { c.scrollTop = colScroll[i] || 0; });
+    if (focusId) { const n = document.getElementById(focusId); if (n) { n.focus({ preventScroll: true }); if (sel && 'setSelectionRange' in n) try { n.setSelectionRange(...sel); } catch {} } }
+  }
+  if (changed.size) document.querySelectorAll('[data-k]').forEach((n) => { if (changed.has(n.dataset.k)) { n.classList.remove('flash'); void n.offsetWidth; n.classList.add('flash'); } });
+}
+
+// ================================================================ ortak parçalar
+function open(kind, id) { state.drawer = { kind, id }; renderDrawer(); writeHash(); }
+function closeDrawer() { state.drawer = null; renderDrawer(); writeHash(); }
+
+function tile({ label, value, hint, cls = '', k, onclick, multi }) {
+  return el('div', { class: `tile ${cls} ${onclick ? 'click' : ''}`, 'data-k': k, onclick },
+    el('span', { class: 'l' }, label),
+    el('span', { class: `v ${multi ? 'multi' : ''}` }, ...(Array.isArray(value) ? value.flatMap((v, i) => i ? [el('br'), v] : [v]) : [value])),
+    hint ? el('span', { class: 'h' }, hint) : null);
+}
+
+function table(cols, rows, { onRow, key, empty = 'Kayıt yok.' } = {}) {
+  if (!rows.length) return el('p', { class: 'empty' }, empty);
+  return el('div', { class: 'tblwrap' }, el('table', { class: 'data' },
+    el('thead', {}, el('tr', {}, cols.map((c) => el('th', { class: `${c.num ? 'num' : ''} ${c.sm ? 'hide-sm' : ''}` }, c.h)))),
+    el('tbody', {}, rows.map((r) => el('tr', { class: onRow ? 'row' : '', 'data-k': key ? key(r) : null, onclick: onRow ? () => onRow(r) : null },
+      cols.map((c) => el('td', { class: `${c.num ? 'num' : ''} ${c.sm ? 'hide-sm' : ''}` }, c.v(r))))))));
+}
+
+function chipGroup(label, opts, cur, set) {
+  return [label ? el('span', { class: 'lbl' }, label) : null,
+    ...opts.map(([v, l, n]) => el('button', { type: 'button', class: `chip ${cur === v ? 'on' : ''}`, onclick: () => { set(v); render({ preserve: true }); } }, l, n != null ? el('span', { class: 'n' }, n) : null))];
+}
+
+function companyLink(id, name) {
+  if (!id) return name ? el('span', {}, name) : el('span', { class: 'muted' }, '—');
+  return el('a', { href: '#', onclick: (e) => { e.preventDefault(); e.stopPropagation(); open('company', id); } }, name || IDX.company.get(id)?.name || id);
+}
+function dealLink(id) {
+  if (!id) return null;
+  const d = IDX.deal.get(id);
+  return el('a', { href: '#', onclick: (e) => { e.preventDefault(); e.stopPropagation(); open('deal', id); } }, d ? d.title : id);
+}
+function projectLink(id) {
+  if (!id) return null;
+  const p = IDX.project.get(id);
+  return el('a', { href: '#', onclick: (e) => { e.preventDefault(); e.stopPropagation(); open('project', id); } }, p ? p.title : id);
+}
+/** Mailin/işin bağlamı: fırsat ya da proje (biri). */
+function ctxLink(x) { return x.dealId ? dealLink(x.dealId) : x.projectId ? projectLink(x.projectId) : null; }
+const ctxTitle = (x) => x.dealId ? (IDX.deal.get(x.dealId)?.title || x.dealId) : x.projectId ? (IDX.project.get(x.projectId)?.title || x.projectId) : '';
+function docLinks(d) {
+  const out = [];
+  if (d.links?.pdf) out.push(el('a', { href: d.links.pdf, target: '_blank', onclick: (e) => e.stopPropagation() }, 'PDF'));
+  if (d.links?.html) out.push(el('a', { href: d.links.html, target: '_blank', onclick: (e) => e.stopPropagation() }, 'HTML'));
+  return out.length ? out.flatMap((a, i) => i ? [' · ', a] : [a]) : [el('span', { class: 'muted small' }, 'basılmadı')];
+}
+function docAmount(d) {
+  if (d.type === 'packing-list') return `${d.packages} koli · ${fmtNum(d.grossKg)} kg · ${fmtNum(d.volumeM3, 2)} m³`;
+  return money(d.total, d.currency, 2);
+}
+function dueCell(d) {
+  if (d.type === 'invoice' && d.dueDate) return el('span', { class: d.overdue ? 'err-t' : '' }, fmtDay(d.dueDate), d.overdue ? ' · gecikti' : '');
+  if (d.type === 'quote' && d.validUntil) return el('span', { class: d.expiry === 'expired' ? 'err-t' : d.expiry === 'expiring' ? 'warn-t' : '' }, fmtDay(d.validUntil), d.expiry === 'expired' ? ' · doldu' : d.expiry === 'expiring' ? ` · ${d.daysLeft} gün` : '');
+  return '—';
+}
+function taskRow(t) {
+  return el('li', { 'data-k': 'task:' + t.id, onclick: () => open('task', t.id) },
+    el('span', { class: `when ${t.bucket === 'overdue' ? 'err-t' : ''}` }, fmtDay(t.due)),
+    el('span', { class: 'what' }, t.title, el('small', {}, [t.companyName || '', ctxTitle(t) ? ` · ${ctxTitle(t)}` : ''].join('') || ' ')),
+    el('span', { class: 'side' }, t.type === 'request' ? pill('Talep', 'accent', t.requestedBy ? `İsteyen: ${t.requestedBy}` : 'Müşteri talebi') : null, t.priority === 'high' ? pill('Yüksek', 'err') : null, t.status !== 'open' ? pill(T.taskStatus[t.status] || t.status, 'muted') : null));
+}
+function mailRow(m) {
+  return el('li', { 'data-k': 'mail:' + m.id, onclick: () => open('mail', m.id) },
+    el('span', { class: 'when' }, fmtDay(m.date)),
+    el('span', { class: 'what' }, (m.direction === 'out' ? '↗ ' : '↘ ') + m.subject,
+      el('small', {}, `${m.direction === 'out' ? 'Kime: ' + (m.to || []).map(whoShort).join(', ') : whoShort(m.from)} — ${m.snippet || ''}`)),
+    el('span', { class: 'side' }, pill(T.mailState[m.state], T.mailStateCls[m.state])));
+}
+function emptyBox(msg, hint) { return el('div', { class: 'empty box' }, msg, hint ? el('div', { class: 'small', style: 'margin-top:6px;font-style:normal' }, hint) : null); }
+
+// ================================================================ Özet
+function vOzet() {
+  const k = D.kpi;
+  const wrap = el('div');
+  const multi = (bag) => bagLines(bag).length > 1;
+  wrap.append(el('div', { class: 'grid kpis' },
+    tile({ label: 'Açık huni', value: bagLines(k.pipelineOpen), multi: multi(k.pipelineOpen), hint: `${k.openDeals} açık fırsat`, k: 'kpi:pipelineOpen', onclick: () => go('huni') }),
+    tile({ label: 'Ağırlıklı huni', value: bagLines(k.pipelineWeighted), multi: multi(k.pipelineWeighted), hint: 'tutar × olasılık', k: 'kpi:pipelineWeighted', onclick: () => go('huni') }),
+    tile({ label: 'Bu ay kazanılan', value: bagLines(k.wonMonth), multi: multi(k.wonMonth), cls: 'good', hint: `çeyrek: ${bagText(k.wonQuarter)}`, k: 'kpi:wonMonth' }),
+    tile({ label: 'Açık alacak', value: bagLines(k.receivable), multi: multi(k.receivable), cls: Object.keys(k.overdueReceivable || {}).length ? 'warn' : '', hint: Object.keys(k.overdueReceivable || {}).length ? `vadesi geçmiş: ${bagText(k.overdueReceivable)}` : 'vadesi geçmiş yok', k: 'kpi:receivable', onclick: () => { state.f.docType = 'invoice'; go('belgeler'); } }),
+    tile({ label: 'Gecikmiş iş', value: k.overdueTasks, cls: k.overdueTasks ? 'alert' : 'good', hint: `bugün ${k.todayTasks} · bu hafta ${k.weekTasks}`, k: 'kpi:overdueTasks', onclick: () => go('takip') }),
+    tile({ label: 'Mail (7 gün)', value: k.mails7d, hint: k.unmatchedMails ? `${k.unmatchedMails} eşleşmeyen` : 'eşleşmeyen yok', cls: k.unmatchedMails ? 'warn' : '', k: 'kpi:mails7d', onclick: () => { state.f.mailState = k.unmatchedMails ? 'unmatched' : 'all'; go('mailler'); } }),
+    tile({ label: 'Sahipsiz fırsat', value: k.staleDeals, cls: k.staleDeals ? 'warn' : 'good', hint: `${D.staleDays} gün kuralı / geçmiş adım`, k: 'kpi:staleDeals', onclick: () => go('huni') }),
+    tile({ label: 'Bu ay belge', value: k.docsMonth, hint: k.expiringQuotes ? `${k.expiringQuotes} teklif süresi doluyor` : `${k.customers} müşteri · ${k.companies} firma`, cls: k.expiringQuotes ? 'warn' : '', k: 'kpi:docsMonth', onclick: () => go('belgeler') }),
+  ));
+
+  // ---- bugün + dikkat
+  const L = D.lists;
+  const todo = [...L.overdueTasks, ...L.todayTasks].map((id) => IDX.task.get(id)).filter(Boolean);
+  const steps = L.nextSteps.map((id) => IDX.deal.get(id)).filter(Boolean);
+  const left = el('div', { class: 'card' }, el('h2', {}, 'Bugün yapılacaklar', el('small', {}, `${todo.length} iş · ${steps.length} fırsat adımı (hafta sonuna kadar)`)));
+  if (!todo.length && !steps.length) left.append(el('p', { class: 'empty' }, 'Gecikmiş ya da bugüne düşen iş yok.'));
+  if (todo.length) left.append(el('ul', { class: 'list' }, todo.map(taskRow)));
+  if (steps.length) {
+    left.append(el('div', { class: 'att' }, el('div', { class: 'grp' }, 'Fırsat sonraki adımları')));
+    left.append(el('ul', { class: 'list' }, steps.map((d) => el('li', { 'data-k': 'deal:' + d.id, onclick: () => open('deal', d.id) },
+      el('span', { class: `when ${d.nextOverdue ? 'err-t' : ''}` }, fmtDay(d.nextStepDate)),
+      el('span', { class: 'what' }, d.nextStep, el('small', {}, `${d.companyName || '—'} · ${d.title}`)),
+      el('span', { class: 'side small' }, money(d.amount, d.currency))))));
+  }
+
+  const att = [];
+  const add = (kind, id, label, cls, title, sub, onclick) => att.push(el('li', { 'data-k': `${kind}:${id}`, onclick },
+    el('span', { class: 'when' }, pill(label, cls)), el('span', { class: 'what' }, title, el('small', {}, sub))));
+  L.overdueInvoices.map((n) => IDX.doc.get(n)).filter(Boolean).forEach((d) => add('doc', d.number, 'Alacak', 'err', `${d.number} — ${money(d.balance, d.currency, 2)} açık`, `${d.companyName || '—'} · vade ${fmtDay(d.dueDate)} (${rel(d.dueDate)})`, () => open('doc', d.number)));
+  L.overdueTasks.map((id) => IDX.task.get(id)).filter(Boolean).forEach((t) => add('task', t.id, 'Gecikmiş', 'err', t.title, `${t.companyName || '—'} · ${fmtDay(t.due)} (${rel(t.due)})`, () => open('task', t.id)));
+  L.unmatchedMails.map((id) => IDX.mail.get(id)).filter(Boolean).forEach((m) => add('mail', m.id, 'Mail', 'warn', m.subject, `${who(m.from)} · ${fmtDT(m.date)} — firma eşleşmedi`, () => open('mail', m.id)));
+  L.expiringQuotes.map((n) => IDX.doc.get(n)).filter(Boolean).forEach((d) => add('doc', d.number, 'Teklif', d.expiry === 'expired' ? 'err' : 'warn', `${d.number} ${d.expiry === 'expired' ? 'süresi doldu' : 'süresi doluyor'}`, `${d.companyName || '—'} · geçerlilik ${fmtDay(d.validUntil)} · ${money(d.total, d.currency)}`, () => open('doc', d.number)));
+  L.staleDeals.map((id) => IDX.deal.get(id)).filter(Boolean).forEach((d) => add('deal', d.id, 'Fırsat', 'warn', d.title, `${d.companyName || '—'} · ${d.staleReason}`, () => open('deal', d.id)));
+  L.noContact.map((id) => IDX.company.get(id)).filter(Boolean).forEach((c) => add('company', c.id, 'Temas', 'muted', c.name, c.lastTouch ? `son temas ${fmtDay(c.lastTouch)} (${c.daysSinceTouch} gün)` : 'hiç temas kaydı yok', () => open('company', c.id)));
+  const right = el('div', { class: 'card' }, el('h2', {}, 'Dikkat', el('small', {}, `${att.length} madde`)),
+    att.length ? el('ul', { class: 'list' }, att) : el('p', { class: 'empty' }, 'Dikkat gerektiren bir şey yok.'));
+
+  wrap.append(el('section', { class: 'block cols2' }, left, right));
+
+  // ---- son hareketler
+  const feed = [
+    ...D.activities.slice(0, 15).map((a) => ({ date: a.date, kind: 'act', node: () => el('li', { 'data-k': 'act:' + a.id, onclick: () => open('act', a.id) }, el('span', { class: 'when' }, fmtDay(a.date)), el('span', { class: 'what' }, `${T.act[a.type] || a.type}: ${a.subject}`, el('small', {}, `${a.companyName || '—'} — ${a.summary}`)), el('span', { class: 'side' }, pill('Aktivite', 'accent'))) })),
+    ...D.mails.slice(0, 15).map((m) => ({ date: m.date, kind: 'mail', node: () => mailRow(m) })),
+    ...D.documents.filter((d) => d.status !== 'draft').slice(0, 10).map((d) => ({ date: d.date, kind: 'doc', node: () => el('li', { 'data-k': 'doc:' + d.number, onclick: () => open('doc', d.number) }, el('span', { class: 'when' }, fmtDay(d.date)), el('span', { class: 'what' }, `${T.docType[d.type]} ${d.number}`, el('small', {}, `${d.companyName || '—'} · ${docAmount(d)}`)), el('span', { class: 'side' }, pill(T.docStatus[d.status] || d.status, T.docStatusCls[d.status]))) })),
+  ].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 14);
+  wrap.append(el('section', { class: 'block card' }, el('h2', {}, 'Son hareketler', el('small', {}, 'aktivite · mail · belge')),
+    feed.length ? el('ul', { class: 'list' }, feed.map((f) => f.node())) : emptyBox('Henüz hareket yok.', 'Firma, fırsat ve aktiviteler data/ altına JSON olarak yazılır — sözleşme: core/modules/core/data-model.md')));
+  return wrap;
+}
+
+// ================================================================ Huni
+function vHuni() {
+  const wrap = el('div');
+  if (!D.deals.length) { wrap.append(emptyBox('Henüz fırsat yok.', 'Fırsatlar data/deals/DL-YYYY-NNNN.json olarak eklenir.')); return wrap; }
+  const k = D.kpi;
+  wrap.append(el('div', { class: 'chips' }, el('span', { class: 'lbl' }, 'Açık'), el('b', {}, bagText(k.pipelineOpen)),
+    el('span', { class: 'lbl', style: 'margin-left:14px' }, 'Ağırlıklı'), el('b', {}, bagText(k.pipelineWeighted)),
+    el('span', { class: 'lbl', style: 'margin-left:14px' }, 'Bu çeyrek kazanılan'), el('b', {}, bagText(k.wonQuarter))));
+  const board = el('div', { class: 'board' });
+  for (const s of D.stages) {
+    const ds = D.deals.filter((d) => d.stage === s.id).sort((a, b) => String(a.nextStepDate || a.expectedClose || '9').localeCompare(String(b.nextStepDate || b.expectedClose || '9')));
+    board.append(el('div', { class: `col ${s.closed ? 'closed' : ''}`, 'data-k': 'stage:' + s.id },
+      el('header', {}, el('h3', {}, s.label || s.id, el('span', { class: 'n' }, `${s.count} · %${s.probability}`)), el('span', { class: 't' }, bagText(s.totals))),
+      el('div', { class: 'cards' }, ds.length ? ds.map(dealCard) : el('p', { class: 'empty small' }, 'boş'))));
+  }
+  // Tanımsız aşamadaki fırsatlar kaybolmasın
+  const known = new Set(D.stages.map((s) => s.id));
+  const orphan = D.deals.filter((d) => !known.has(d.stage));
+  if (orphan.length) board.append(el('div', { class: 'col' }, el('header', {}, el('h3', {}, 'Tanımsız aşama', el('span', { class: 'n' }, orphan.length))), el('div', { class: 'cards' }, orphan.map(dealCard))));
+  wrap.append(board);
+  return wrap;
+}
+function dealCard(d) {
+  const cls = d.closed ? (d.stage === 'won' ? 'ok' : '') : d.nextOverdue ? 'overdue' : d.stale ? 'stale' : '';
+  return el('div', { class: `dcard ${cls}`, 'data-k': 'deal:' + d.id, onclick: () => open('deal', d.id), title: d.staleReason || '' },
+    el('span', { class: 'tt' }, d.title), el('span', { class: 'co' }, d.companyName || '—', d.projectId ? ` · ${IDX.project.get(d.projectId)?.title || d.projectId} ek işi` : ''),
+    el('span', { class: 'am' }, money(d.amount, d.currency)),
+    d.closed ? el('span', { class: 'ns' }, d.stage === 'lost' ? (d.lostReason || 'kaybedildi') : `kazanıldı ${fmtDay(d.wonDate)}`)
+      : el('span', { class: `ns ${d.nextOverdue ? 'err-t' : ''}` }, d.nextStep ? `→ ${d.nextStep}${d.nextStepDate ? ' · ' + fmtDay(d.nextStepDate) : ''}` : el('span', { class: 'warn-t' }, 'sonraki adım yok')),
+    !d.closed && d.expectedClose ? el('span', { class: 'co' }, `kapanış ${fmtDay(d.expectedClose)}`) : null);
+}
+
+// ================================================================ Projeler
+function vProjeler() {
+  const wrap = el('div');
+  const ps = D.projects || [];
+  if (!ps.length) { wrap.append(emptyBox('Henüz proje yok.', 'Satılmış, yürüyen işler data/projects/PRJ-YYYY-NNNN.json olarak eklenir; yazışması ve talepleri projectId ile bağlanır — fırsat değildir, hunide görünmez.')); return wrap; }
+  wrap.append(el('p', { class: 'folder-note' }, 'Satılmış, yürüyen işler. Proje fırsat değildir: hunide görünmez; yazışması, talepleri ve ek iş fırsatları burada toplanır.'));
+  wrap.append(table([
+    { h: 'Proje', v: (p) => [p.title, el('small', {}, [p.companyName, ...p.partners.map((x) => x.name)].filter(Boolean).join(' · ') || ' ')] },
+    { h: 'Durum', v: (p) => pill(T.projStatus[p.status] || p.status, T.projStatusCls[p.status]) },
+    { h: 'Açık talep', num: true, v: (p) => p.openRequests ? el('b', {}, String(p.openRequests)) : '—' },
+    { h: 'Açık iş', num: true, sm: true, v: (p) => p.openTasks || '—' },
+    { h: 'Mail', num: true, sm: true, v: (p) => p.mails || '—' },
+    { h: 'Ek iş fırsatı', num: true, sm: true, v: (p) => p.deals.length || '—' },
+    { h: 'Son temas', num: true, v: (p) => p.lastTouch ? [fmtDay(p.lastTouch), el('small', {}, rel(p.lastTouch))] : el('span', { class: 'muted' }, 'yok') },
+  ], ps, { onRow: (p) => open('project', p.id), key: (p) => 'project:' + p.id }));
+  return wrap;
+}
+
+// ================================================================ Firmalar
+function vFirmalar() {
+  const f = state.f;
+  const wrap = el('div');
+  if (!D.companies.length) { wrap.append(emptyBox('Henüz firma yok.', 'Firmalar data/companies/<slug>.json olarak eklenir; mail eşleştirmesi emailDomains ve contacts[].email ile yapılır.')); return wrap; }
+  const types = ['customer', 'prospect', 'supplier', 'partner'];
+  const countries = [...new Set(D.companies.map((c) => c.country).filter(Boolean))].sort();
+  const q = f.coText.trim().toLocaleLowerCase('tr');
+  const rows = D.companies.filter((c) => (f.coType === 'all' || c.type === f.coType) && (!f.coCountry || c.country === f.coCountry)
+    && (!q || [c.name, c.city, c.country, ...(c.tags || []), ...(c.contacts || []).flatMap((p) => [p.name, p.email])].join(' ').toLocaleLowerCase('tr').includes(q)));
+  wrap.append(el('div', { class: 'chips' },
+    chipGroup('Tip', [['all', 'Tümü', D.companies.length], ...types.map((t) => [t, T.coType[t], D.companies.filter((c) => c.type === t).length]).filter((x) => x[2])], f.coType, (v) => { f.coType = v; }),
+    el('select', { id: 'f-country', 'aria-label': 'Ülke', onchange: (e) => { f.coCountry = e.target.value; render({ preserve: true }); } },
+      el('option', { value: '' }, 'Tüm ülkeler'), countries.map((c) => el('option', { value: c, selected: f.coCountry === c }, c))),
+    el('input', { id: 'f-cotext', type: 'search', placeholder: 'süz…', value: f.coText, oninput: (e) => { f.coText = e.target.value; render({ preserve: true }); } })));
+  wrap.append(table([
+    { h: 'Firma', v: (c) => [c.name, el('small', {}, [c.city, c.country].filter(Boolean).join(', ') || ' ')] },
+    { h: 'Tip', v: (c) => pill(T.coType[c.type] || c.type, T.coTypeCls[c.type]) },
+    { h: 'Açık fırsat', num: true, v: (c) => c.openDeals ? [String(c.openDeals), el('small', {}, bagText(c.openTotals))] : '—' },
+    { h: 'Açık iş', num: true, sm: true, v: (c) => c.openTasks || '—' },
+    { h: 'Son temas', num: true, v: (c) => c.lastTouch ? el('span', { class: c.daysSinceTouch > D.noContactDays ? 'warn-t' : '' }, fmtDay(c.lastTouch), el('small', {}, rel(c.lastTouch))) : el('span', { class: 'muted' }, 'yok') },
+  ], rows, { onRow: (c) => open('company', c.id), key: (c) => 'company:' + c.id, empty: 'Süzgece uyan firma yok.' }));
+  return wrap;
+}
+
+// ================================================================ Takip
+function vTakip() {
+  const wrap = el('div');
+  if (!D.tasks.length) { wrap.append(emptyBox('Takip işi yok.', 'Takip işleri data/tasks/T-YYYY-NNNN.json olarak eklenir (due, status, companyId, dealId).')); return wrap; }
+  const groups = ['overdue', 'today', 'week', 'later'];
+  const cols = el('div', { class: 'cols2' });
+  for (const g of groups) {
+    const ts = D.tasks.filter((t) => t.bucket === g);
+    cols.append(el('div', { class: 'card' }, el('h2', {}, el('span', { class: g === 'overdue' && ts.length ? 'err-t' : '' }, T.bucket[g]), el('small', {}, `${ts.length} iş`)),
+      ts.length ? el('ul', { class: 'list' }, ts.map(taskRow)) : el('p', { class: 'empty' }, 'yok')));
+  }
+  wrap.append(cols);
+  const done = D.tasks.filter((t) => t.bucket === 'done').sort((a, b) => String(b.doneAt || b.due).localeCompare(String(a.doneAt || a.due)));
+  if (done.length) {
+    const det = el('details', { class: 'block card', open: state.f.taskDone || null, ontoggle: (e) => { state.f.taskDone = e.target.open; } },
+      el('summary', { style: 'cursor:pointer' }, el('b', {}, 'Kapananlar'), el('span', { class: 'muted small' }, ` ${done.length}`)),
+      el('ul', { class: 'list' }, done.slice(0, 50).map(taskRow)));
+    wrap.append(det);
+  }
+  return wrap;
+}
+
+// ================================================================ Takvim
+// Olaylar build'de üretilir (D.calendar, lib/cockpit/calendar.mjs); burada yalnız ay ızgarası + gün listesi çizilir.
+const CAL_CATS = ['gorusme', 'talep', 'is', 'firsat', 'belge', 'proje'];
+const WEEKDAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+const ymd = (d) => d.toISOString().slice(0, 10);
+const addDaysStr = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return ymd(d); };
+const monthTitle = (m) => new Date(m + '-15T12:00:00Z').toLocaleDateString('tr-TR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const dayTitle = (s) => new Date(s + 'T12:00:00Z').toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+function shiftMonth(m, n) { const [y, mo] = m.split('-').map(Number); const d = new Date(Date.UTC(y, mo - 1 + n, 1)); return ymd(d).slice(0, 7); }
+
+function evText(e) {
+  if (e.kind === 'act') return `${T.act[e.type] || e.type}${e.title ? ': ' + e.title : ''}`;
+  if (e.kind === 'deal') return `Fırsat adımı: ${e.title}`;
+  return e.title;
+}
+function evSub(e) {
+  const ctx = e.kind === 'deal' ? e.dealTitle : e.projectId && e.kind !== 'project' ? (IDX.project.get(e.projectId)?.title || e.projectId) : null;
+  return [e.companyName, ctx, e.location].filter(Boolean).join(' · ');
+}
+function evPill(e) {
+  if (e.kind === 'act') return e.late ? pill('Sonucu yazılmadı', 'warn', 'Planlanan görüşmenin tarihi geçti — yapıldıysa status: done + özet') : e.status !== 'done' ? pill(T.actStatus[e.status] || e.status, T.actStatusCls[e.status]) : pill(T.cal.gorusme, 'accent');
+  if (e.kind === 'task') return e.status === 'done' ? pill('Bitti', 'muted') : e.late ? pill('Gecikti', 'err') : pill(e.cat === 'talep' ? 'Talep' : 'İş', e.cat === 'talep' ? 'violet' : 'info');
+  if (e.late) return pill(e.kind === 'doc' ? 'Geçti' : 'Gecikti', 'err');
+  return pill(T.cal[e.cat], 'muted');
+}
+// Ay ızgarasındaki kısa satır: "Ziyaret: Boramak" — günde birkaç ziyaret olduğu için firma görünür
+// (konu tooltip'te). Dar ekranda .ty gizlenir, yalnız firma adı kalır; tür rengi söyler.
+function evCell(e) {
+  let ty = null, nm = evText(e);
+  if (e.kind === 'act') { ty = T.act[e.type] || e.type; nm = e.companyName || e.title || ty; }
+  else if (e.kind === 'deal') { ty = 'Fırsat'; nm = e.companyName || e.title; }
+  return [e.time ? el('span', { class: 'tm' }, e.time) : null, ty ? el('span', { class: 'ty' }, ty + ': ') : null, nm];
+}
+const evOpen = (e) => (ev) => { ev?.stopPropagation(); open(e.kind, e.id); };
+const evCls = (e) => `c-${e.cat} ${e.kind === 'act' ? 't-' + (e.type || 'note') : ''} ${e.kind === 'act' && e.status === 'planned' ? 'planned' : ''} ${e.status === 'done' && e.kind !== 'act' ? 'done' : ''} ${e.late ? 'late' : ''}`;
+
+function evRow(e) {
+  return el('li', { class: `evrow ${evCls(e)}`, 'data-k': `${e.kind}:${e.id}`, onclick: evOpen(e) },
+    el('span', { class: 'when' }, e.time ? (e.end ? `${e.time}–${e.end}` : e.time) : 'tüm gün'),
+    el('span', { class: 'what' }, evText(e), el('small', {}, evSub(e) || ' ')),
+    el('span', { class: 'side' }, evPill(e)));
+}
+
+function vTakvim() {
+  const f = state.f;
+  const all = D.calendar || [];
+  const wrap = el('div');
+  if (!f.calMonth) f.calMonth = (f.calDay || D.today).slice(0, 7);
+  if (!f.calDay || f.calDay.slice(0, 7) !== f.calMonth) f.calDay = D.today.slice(0, 7) === f.calMonth ? D.today : `${f.calMonth}-01`;
+  const shown = all.filter((e) => !f.calHide[e.cat]);
+  const byDay = new Map();
+  for (const e of shown) { if (!byDay.has(e.date)) byDay.set(e.date, []); byDay.get(e.date).push(e); }
+
+  // ---- üst çubuk: ay gezinme + süzgeç
+  const nav = (n) => () => { f.calMonth = shiftMonth(f.calMonth, n); f.calDay = null; render({ preserve: true }); };
+  const inMonth = all.filter((e) => e.date.slice(0, 7) === f.calMonth);
+  wrap.append(el('div', { class: 'calbar' },
+    el('button', { type: 'button', class: 'btn', onclick: nav(-1), 'aria-label': 'Önceki ay' }, '‹'),
+    el('h2', {}, monthTitle(f.calMonth)),
+    el('button', { type: 'button', class: 'btn', onclick: nav(1), 'aria-label': 'Sonraki ay' }, '›'),
+    el('button', { type: 'button', class: 'btn', onclick: () => { f.calMonth = D.today.slice(0, 7); f.calDay = D.today; render({ preserve: true }); } }, 'Bugün'),
+    el('div', { class: 'chips' }, CAL_CATS.map((c) => el('button', { type: 'button', class: `chip cat ${f.calHide[c] ? '' : 'on'}`, title: f.calHide[c] ? 'Göster' : 'Gizle',
+      onclick: () => { f.calHide = { ...f.calHide, [c]: !f.calHide[c] }; render({ preserve: true }); } },
+      el('span', { class: `lg c-${c}` }), T.cal[c], el('span', { class: 'n' }, inMonth.filter((e) => e.cat === c).length))))));
+
+  if (!all.length) {
+    wrap.append(emptyBox('Takvimde gösterilecek tarih yok.', 'Takvim kayıtlardan oluşur: görüşmeler (data/activities — ileri tarihli olanlar status: "planned"), takip işi ve talep vadeleri, fırsat sonraki adımları, teklif ve fatura vadeleri, proje tarihleri.'));
+    return wrap;
+  }
+
+  // ---- ay ızgarası (Pazartesi başlar)
+  const first = `${f.calMonth}-01`;
+  const lead = (new Date(first + 'T00:00:00Z').getUTCDay() + 6) % 7;
+  const start = addDaysStr(first, -lead);
+  const next = `${shiftMonth(f.calMonth, 1)}-01`;
+  const weeks = Math.ceil((lead + Math.round((Date.parse(next) - Date.parse(first)) / 86400000)) / 7);
+  const grid = el('div', { class: 'cal', role: 'grid', 'aria-label': monthTitle(f.calMonth) }, WEEKDAYS.map((w) => el('div', { class: 'wd' }, w)));
+  for (let i = 0; i < weeks * 7; i++) {
+    const day = addDaysStr(start, i);
+    const evs = byDay.get(day) || [];
+    const MAX = 3;
+    grid.append(el('div', {
+      class: `cell ${day.slice(0, 7) !== f.calMonth ? 'out' : ''} ${i % 7 >= 5 ? 'we' : ''} ${day === D.today ? 'today' : ''} ${day === f.calDay ? 'sel' : ''}`,
+      role: 'gridcell', 'aria-selected': day === f.calDay ? 'true' : null, title: evs.length ? `${evs.length} olay` : null,
+      onclick: () => { f.calDay = day; f.calMonth = day.slice(0, 7); render({ preserve: true }); },
+    },
+      el('span', { class: 'dn' }, Number(day.slice(8))),
+      evs.slice(0, MAX).map((e) => el('div', { class: `ev ${evCls(e)}`, 'data-k': `${e.kind}:${e.id}`, title: [evText(e), evSub(e)].filter(Boolean).join(' — '), onclick: evOpen(e) }, evCell(e))),
+      evs.length > MAX ? el('span', { class: 'more' }, `+${evs.length - MAX} daha`) : null));
+  }
+
+  // ---- seçili gün + yaklaşan
+  const dayEvs = byDay.get(f.calDay) || [];
+  const upcoming = shown.filter((e) => e.date > D.today && e.date <= addDaysStr(D.today, 14) && e.status !== 'done' && e.status !== 'cancelled');
+  const late = shown.filter((e) => e.late);
+  const side = el('div', { class: 'grid', style: 'gap:14px' },
+    el('div', { class: 'card' }, el('h2', {}, dayTitle(f.calDay), el('small', {}, f.calDay === D.today ? 'bugün' : rel(f.calDay))),
+      dayEvs.length ? el('ul', { class: 'list' }, dayEvs.map(evRow)) : el('p', { class: 'empty' }, 'Bu güne kayıt yok.')),
+    el('div', { class: 'card' }, el('h2', {}, 'Yaklaşan', el('small', {}, '14 gün')),
+      upcoming.length ? el('ul', { class: 'list' }, upcoming.slice(0, 30).map((e) => { const r = evRow(e); r.querySelector('.when').textContent = fmtDay(e.date) + (e.time ? ' ' + e.time : ''); return r; })) : el('p', { class: 'empty' }, 'Önümüzdeki 14 günde kayıt yok.')),
+    late.length ? el('div', { class: 'card' }, el('h2', {}, el('span', { class: 'err-t' }, 'Geride kalan'), el('small', {}, `${late.length}`)),
+      el('ul', { class: 'list' }, late.slice(-30).reverse().map((e) => { const r = evRow(e); r.querySelector('.when').textContent = fmtDay(e.date); return r; }))) : null);
+  const legend = el('div', { class: 'callegend' },
+    el('span', {}, el('span', { class: 'lg c-gorusme' }), ' Ziyaret / toplantı'),
+    el('span', {}, el('span', { class: 'lg t-remote' }), ' Telefon / e-posta'),
+    el('span', {}, 'kesik çizgi = planlı'));
+  wrap.append(el('div', { class: 'callay' }, el('div', {}, grid, legend), side));
+  return wrap;
+}
+
+// ================================================================ Mailler
+// Spam / spam değil düğmeleri yalnız sunucu kipinde yazar (POST api/mail/spam); dosya kipinde yol gösterir.
+const busy = new Set();
+let toastTimer = null;
+function toast(msg, cls = 'info', ms = 6000) {
+  const t = $('#toast');
+  t.className = cls; t.replaceChildren(...[].concat(msg)); t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+}
+async function mailAction(action, ref) {
+  if (!location.protocol.startsWith('http')) {
+    // Dosyadan açılmış sayfa yazamaz. VS Code eklentisi cockpit'i localhost'tan açar (sunucuyu gerekirse başlatır).
+    toast(['Cockpit dosyadan açılmış; düğmeler localhost\'ta çalışır: ', el('a', { href: 'http://127.0.0.1:4310/' + location.hash }, 'http://127.0.0.1:4310'),
+      ' (VS Code: "Katip: Cockpit\'i aç") — ya da ajana yazdırın: ', el('code', {}, `node bin/sa.mjs mail ${action} ${ref}`)], 'warn', 15000);
+    return;
+  }
+  if (busy.has(ref)) return;
+  busy.add(ref); render({ preserve: true });
+  toast(action === 'spam' ? 'Spam klasörüne taşınıyor…' : 'Gelen kutusuna alınıyor…', 'info', 30000);
+  try {
+    const r = await fetch('api/mail/spam', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ref }) });
+    const j = await r.json().catch(() => ({ ok: false, error: `HTTP ${r.status}` }));
+    toast(j.ok ? j.message : `Olmadı: ${j.error}`, j.ok ? 'ok' : 'err', j.ok ? 6000 : 12000);
+  } catch (e) { toast(`Sunucuya ulaşılamadı: ${e.message}`, 'err', 12000); }
+  finally { busy.delete(ref); render({ preserve: true }); }
+}
+const actBtn = (action, ref, label, cls) => el('button', { type: 'button', class: `btn sm ${cls}`, disabled: busy.has(ref),
+  title: action === 'spam' ? 'Gönderen spam listesine eklenir, mail sunucuda spam klasörüne taşınır, buradaki kopyası silinir' : 'Gönderen "spam değil" listesine eklenir, mail gelen kutusuna alınıp kaydedilir',
+  onclick: (e) => { e.stopPropagation(); mailAction(action, ref); } }, busy.has(ref) ? '…' : label);
+
+function vMailler() {
+  const f = state.f;
+  const wrap = el('div');
+  const sp = D.spam || { items: [], accounts: {} };
+  const inAcc = (x) => !f.mailAcc || x.account === f.mailAcc;
+  const nSpam = sp.items.filter((x) => x.kind === 'spam' && inAcc(x)).length;
+  const nBulk = sp.items.filter((x) => x.kind === 'bulk' && inAcc(x)).length;
+  if (f.mailFolder !== 'inbox' && !nSpam && !nBulk && !sp.items.length) f.mailFolder = 'inbox';
+  const accSel = D.mailAccounts.length > 1 ? el('select', { id: 'f-acc', 'aria-label': 'Hesap', onchange: (e) => { f.mailAcc = e.target.value; render({ preserve: true }); } },
+    el('option', { value: '' }, 'Tüm hesaplar'), D.mailAccounts.map((a) => el('option', { value: a, selected: f.mailAcc === a }, a))) : null;
+  wrap.append(el('div', { class: 'chips' }, chipGroup('Klasör', [['inbox', 'Gelen kutusu', D.mails.length], ['spam', 'Spam', nSpam], ['bulk', 'Bülten', nBulk]], f.mailFolder, (v) => { f.mailFolder = v; })));
+  if (f.mailFolder !== 'inbox') { wrap.append(vSpamFolder(f.mailFolder, sp, inAcc, accSel)); return wrap; }
+
+  if (!D.mails.length) {
+    wrap.append(D.mailConfigured ? emptyBox('Henüz mail çekilmedi.', 'node bin/sa.mjs mail fetch — ya da zamanlayıcının ilk turunu bekleyin.')
+      : emptyBox('Mail hesabı tanımlı değil — config/mail.json', 'Hesabı config/mail.json\'a, parolayı .env\'e yazın; ayrıntı core/modules/mail/mail.md'));
+    return wrap;
+  }
+  const cnt = (s) => D.mails.filter((m) => s === 'all' || m.state === s).length;
+  const rows = D.mails.filter((m) => (f.mailState === 'all' || m.state === f.mailState) && inAcc(m) && (!f.mailDir || m.direction === f.mailDir));
+  wrap.append(el('div', { class: 'chips' },
+    chipGroup('', [['all', 'Tümü', cnt('all')], ['unmatched', 'Eşleşmeyen', cnt('unmatched')], ['linked', 'Bağlı', cnt('linked')], ['triaged', 'İncelendi', cnt('triaged')], ['ignored', 'Yok sayılan', cnt('ignored')]].filter((x) => x[0] === 'all' || x[2]), f.mailState, (v) => { f.mailState = v; }),
+    chipGroup('Yön', [['', 'Hepsi'], ['in', 'Gelen'], ['out', 'Giden']], f.mailDir, (v) => { f.mailDir = v; }),
+    accSel));
+  wrap.append(table([
+    { h: 'Tarih', v: (m) => [fmtDay(m.date), el('small', {}, m.date && String(m.date).length > 10 ? new Date(m.date).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '')] },
+    { h: 'Kimden / Kime', v: (m) => m.direction === 'out' ? ['↗ ', (m.to || []).map(whoShort).join(', ')] : ['↘ ', whoShort(m.from)] },
+    { h: 'Konu', v: (m) => [m.subject, el('small', {}, (m.attachments.length ? `📎${m.attachments.length} · ` : '') + (m.snippet || ''))] },
+    { h: 'Firma', sm: true, v: (m) => m.companyId ? companyLink(m.companyId, m.companyName) : el('span', { class: 'muted' }, '—') },
+    { h: 'Bağlam', sm: true, v: (m) => ctxLink(m) ? [m.dealId ? 'Fırsat: ' : 'Proje: ', ctxLink(m)] : el('span', { class: 'muted' }, '—') },
+    { h: 'Durum', v: (m) => pill(T.mailState[m.state], T.mailStateCls[m.state]) },
+  ], rows.slice(0, 300), { onRow: (m) => open('mail', m.id), key: (m) => 'mail:' + m.id, empty: 'Süzgece uyan mail yok.' }));
+  if (rows.length > 300) wrap.append(el('p', { class: 'muted small' }, `İlk 300 gösteriliyor (${rows.length}). Aramayı kullanın.`));
+  return wrap;
+}
+
+/** Spam klasörü ya da elenen bülten: yalnız başlık (gövde hiç indirilmez), satırda işlem düğmeleri. */
+function vSpamFolder(kind, sp, inAcc, accSel) {
+  const wrap = el('div');
+  const rows = sp.items.filter((x) => x.kind === kind && inAcc(x));
+  const accs = Object.entries(sp.accounts || {}).filter(([a]) => inAcc({ account: a }));
+  const where = accs.map(([a, v]) => v.junk ? `${a}: ${v.junk}${v.scannedAt ? ' · tarandı ' + fmtDT(v.scannedAt) : ''}` : `${a}: sunucuda spam klasörü bulunamadı`).join(' — ');
+  wrap.append(el('p', { class: 'folder-note' }, kind === 'spam'
+    ? `Sunucunun spam klasörü ve filtrenin elediği spam. Yalnız kimden/konu görünür; içerik indirilmez. ${where}`
+    : 'Bülten başlığı (List-Unsubscribe) taşıyan, bilinmeyen gönderenden gelen ve kaydedilmeyen mailler. Sunucuda gelen kutusunda durur.'));
+  if (accSel) wrap.append(el('div', { class: 'chips' }, accSel));
+  wrap.append(table([
+    { h: 'Tarih', v: (x) => [fmtDay(x.date), el('small', {}, x.date && String(x.date).length > 10 ? new Date(x.date).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '')] },
+    { h: 'Kimden', v: (x) => [x.from.name || x.from.address, x.from.name ? el('small', {}, x.from.address) : null] },
+    { h: 'Konu', v: (x) => [x.subject, el('small', {}, x.where === 'box' && kind === 'spam' ? `${x.mailbox} içinde — sonraki senkron spam klasörüne taşır` : x.mailbox)] },
+    { h: 'Neden', sm: true, v: (x) => x.verdict === 'danger' ? pill('tehlikeli', 'err', x.reason) : el('span', { class: 'small muted' }, x.reason || '—') },
+    { h: '', v: (x) => el('div', { class: 'acts' },
+      kind === 'bulk' ? actBtn('spam', x.key, 'Spam', 'bad') : null,
+      x.verdict === 'danger' ? null : actBtn('notspam', x.key, 'Spam değil', 'good')) },
+  ], rows.slice(0, 300), { key: (x) => 'spam:' + x.key, empty: kind === 'spam' ? 'Spam klasörü boş.' : 'Elenen bülten yok.' }));
+  return wrap;
+}
+
+// ================================================================ Belgeler
+function vBelgeler() {
+  const f = state.f;
+  const wrap = el('div');
+  if (!D.documents.length) { wrap.append(emptyBox('Henüz belge yok.', 'node bin/sa.mjs doc new <quote|proforma|invoice|packing-list> --company <id>')); return wrap; }
+  const types = ['quote', 'proforma', 'invoice', 'packing-list'];
+  const q = f.docText.trim().toLocaleLowerCase('tr');
+  const rows = D.documents.filter((d) => (f.docType === 'all' || d.type === f.docType) && (!q || `${d.number} ${d.companyName} ${d.status}`.toLocaleLowerCase('tr').includes(q)));
+  wrap.append(el('div', { class: 'chips' },
+    chipGroup('', [['all', 'Tümü', D.documents.length], ...types.map((t) => [t, T.docType[t], D.documents.filter((d) => d.type === t).length])], f.docType, (v) => { f.docType = v; }),
+    el('input', { id: 'f-doctext', type: 'search', placeholder: 'no / firma…', value: f.docText, oninput: (e) => { f.docText = e.target.value; render({ preserve: true }); } })));
+  const k = D.kpi;
+  if (f.docType === 'invoice' || f.docType === 'all') wrap.append(el('p', { class: 'small muted', style: 'margin:-4px 0 10px' }, 'Açık alacak: ', el('b', {}, bagText(k.receivable)), Object.keys(k.overdueReceivable || {}).length ? [' · vadesi geçmiş: ', el('b', { class: 'err-t' }, bagText(k.overdueReceivable))] : null));
+  wrap.append(table([
+    { h: 'No', v: (d) => [el('span', { class: 'mono' }, d.number), el('small', {}, T.docType[d.type])] },
+    { h: 'Tarih', v: (d) => fmtDay(d.date) },
+    { h: 'Firma', v: (d) => companyLink(d.companyId, d.companyName) },
+    { h: 'Durum', v: (d) => pill(T.docStatus[d.status] || d.status, T.docStatusCls[d.status]) },
+    { h: 'Tutar', num: true, v: (d) => docAmount(d) },
+    { h: 'Bakiye', num: true, sm: true, v: (d) => d.type === 'invoice' ? (d.balance > 0.005 ? el('span', { class: d.overdue ? 'err-t' : '' }, money(d.balance, d.currency, 2)) : el('span', { class: 'ok-t' }, 'kapandı')) : '—' },
+    { h: 'Vade / Geçerlilik', sm: true, v: dueCell },
+    { h: 'Dosya', v: docLinks },
+  ], rows, { onRow: (d) => open('doc', d.number), key: (d) => 'doc:' + d.number, empty: 'Süzgece uyan belge yok.' }));
+  return wrap;
+}
+
+// ================================================================ Günlük
+function vGunluk() {
+  const wrap = el('div', { class: 'cols2' });
+  const ls = D.lastSync;
+  const sync = el('div', { class: 'card' }, el('h2', {}, 'Son senkron'));
+  if (!ls) sync.append(el('p', { class: 'empty' }, 'Henüz senkron koşmadı — node bin/sa.mjs sync'));
+  else {
+    const st = ls.steps || {};
+    const accs = st.mail?.accounts || [];
+    sync.append(el('dl', { class: 'kv' },
+      el('dt', {}, 'Başladı'), el('dd', {}, fmtDT(ls.startedAt)),
+      el('dt', {}, 'Bitti'), el('dd', {}, fmtDT(ls.finishedAt)),
+      el('dt', {}, 'Sonuç'), el('dd', {}, ls.ok === false ? pill('hata', 'err') : pill('tamam', 'ok')),
+      el('dt', {}, 'Pull'), el('dd', {}, stepText(st.pull)),
+      el('dt', {}, 'Mail'), el('dd', {}, accs.length ? accs.map((a) => el('div', {}, `${a.id}: `, a.error ? el('span', { class: 'err-t' }, a.error) : `${a.new ?? 0} yeni`)) : stepText(st.mail)),
+      el('dt', {}, 'Eşleştirme'), el('dd', {}, st.link ? `${st.link.matched ?? 0} eşleşti · ${st.link.unmatched ?? 0} eşleşmedi` : '—'),
+      el('dt', {}, 'Belgeler'), el('dd', {}, st.documents ? `${st.documents.rendered ?? 0} basıldı` : '—'),
+      el('dt', {}, 'Commit'), el('dd', {}, st.commit ? (st.commit.sha ? [el('span', { class: 'mono' }, st.commit.sha), ` · ${Array.isArray(st.commit.files) ? st.commit.files.length : st.commit.files ?? 0} dosya`] : 'değişiklik yok') : '—'),
+      el('dt', {}, 'Push'), el('dd', {}, stepText(st.push))));
+    if (ls.errors?.length) sync.append(el('ul', { class: 'small err-t' }, ls.errors.map((e) => el('li', {}, typeof e === 'string' ? e : JSON.stringify(e)))));
+  }
+  const sch = D.schedule;
+  const schedCard = el('div', { class: 'card' }, el('h2', {}, 'Zamanlayıcı'),
+    sch ? el('dl', { class: 'kv' },
+      el('dt', {}, 'Platform'), el('dd', {}, sch.platform || '—'),
+      el('dt', {}, 'Aralık'), el('dd', {}, sch.intervalMinutes ? `${sch.intervalMinutes} dk` : '—'),
+      el('dt', {}, 'Kuruldu'), el('dd', {}, fmtDT(sch.installedAt)),
+      el('dt', {}, 'Görevler'), el('dd', {}, (sch.tasks || []).map((t) => el('div', {}, el('b', {}, t.name), ` (${t.kind}) `, el('span', { class: 'muted small' }, t.detail || '')))))
+      : el('p', { class: 'empty' }, 'Zamanlanmış görev kurulmamış — node bin/sa.mjs schedule install'));
+  const errs = el('div', { class: 'card' }, el('h2', {}, 'Veri hataları', el('small', {}, `${D.errors.length}`)),
+    D.errors.length ? el('ul', { class: 'list' }, D.errors.map((e) => el('li', { style: 'cursor:default' }, el('span', { class: 'what' }, el('span', { class: 'path' }, e.file), el('small', { class: 'err-t', style: 'white-space:normal' }, e.error)))))
+      : el('p', { class: 'empty' }, 'Bozuk kayıt yok.'));
+  const plans = el('div', { class: 'card' }, el('h2', {}, 'Açık planlar', el('small', {}, 'docs/plans')),
+    D.plans.length ? table([{ h: 'Plan', v: (p) => mdText(p.Plan) }, { h: 'Durum', v: (p) => p.Durum }, { h: 'Kapsam', sm: true, v: (p) => mdText(p.Kapsam) }], D.plans) : el('p', { class: 'empty' }, 'Açık plan yok.'));
+  const log = el('div', { class: 'card', style: 'grid-column:1/-1' }, el('h2', {}, 'Ajan günlüğü', el('small', {}, 'docs/AGENT-LOG.md — en yeni üstte')),
+    D.agentLog.length ? table([{ h: 'Tarih', v: (r) => r.Tarih }, { h: 'Agent', sm: true, v: (r) => r.Agent }, { h: 'Kapsam', v: (r) => r.Kapsam }, { h: 'Ne değişti', v: (r) => mdText(r['Ne değişti']) }], D.agentLog) : el('p', { class: 'empty' }, 'Günlük boş.'));
+  const git = el('div', { class: 'card', style: 'grid-column:1/-1' }, el('h2', {}, 'Git geçmişi', el('small', {}, 'son 15 commit')),
+    D.gitLog.length ? el('ul', { class: 'list' }, D.gitLog.map((g) => el('li', { style: 'cursor:default' }, el('span', { class: 'when' }, g.date), el('span', { class: 'what' }, g.subject, el('small', {}, `${g.sha} · ${g.author}`))))) : el('p', { class: 'empty' }, 'git geçmişi okunamadı.'));
+  wrap.append(sync, schedCard, errs, plans, log, git);
+  return wrap;
+}
+function stepText(s) {
+  if (s == null) return '—';
+  if (typeof s !== 'object') return String(s);
+  if (s.error) return el('span', { class: 'err-t' }, s.error);
+  if (s.skipped) return el('span', { class: 'muted' }, `atlandı — ${s.skipped}`);
+  if (s.ok) return el('span', { class: 'ok-t' }, 'tamam');
+  return JSON.stringify(s);
+}
+/** Markdown tablo hücresi → düz metin (link metni, kalın, kod işaretleri temizlenir). */
+function mdText(s) { return String(s || '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/\*\*|`/g, ''); }
+
+// ================================================================ çekmece
+function renderDrawer() {
+  const dr = $('#drawer');
+  const s = state.drawer;
+  if (!s || !D) { dr.hidden = true; dr.replaceChildren(); return; }
+  const fn = { company: dCompany, deal: dDeal, project: dProject, task: dTask, mail: dMail, doc: dDoc, act: dAct }[s.kind];
+  const map = { company: IDX.company, deal: IDX.deal, project: IDX.project, task: IDX.task, mail: IDX.mail, doc: IDX.doc, act: IDX.act }[s.kind];
+  const item = map?.get(s.id);
+  if (!fn || !item) { state.drawer = null; dr.hidden = true; dr.replaceChildren(); return; }
+  const { title, meta = [], body, file } = fn(item);
+  dr.hidden = false;
+  dr.replaceChildren(
+    el('div', { class: 'dh', 'data-k': `${s.kind}:${s.id}` },
+      el('div', { class: 'top-row' }, el('h2', {}, title), el('button', { class: 'x', type: 'button', 'aria-label': 'Kapat', onclick: closeDrawer }, '×')),
+      meta.length ? el('div', { class: 'meta' }, meta) : null,
+      file ? el('div', { class: 'path', title: 'Kaydın dosyası — ajan/insan bu dosyayı düzenler' }, file) : null),
+    el('div', { class: 'db' }, body));
+}
+const h3 = (t, n) => el('h3', {}, t, n != null ? el('span', { class: 'mono', style: 'margin-left:6px;font-size:11px' }, n) : null);
+function kv(pairs) { return el('dl', { class: 'kv' }, pairs.filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length)).flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)])); }
+
+function timeline({ companyId = null, dealId = null, projectId = null }) {
+  const ev = [];
+  const match = (x) => (companyId && x.companyId === companyId) || (dealId && x.dealId === dealId) || (projectId && x.projectId === projectId);
+  D.activities.filter(match).forEach((a) => ev.push({ date: a.date, cls: 'act', k: 'act:' + a.id, onclick: () => open('act', a.id), meta: [T.act[a.type] || a.type, a.contact, a.createdBy], title: a.subject, txt: a.summary }));
+  D.mails.filter(match).forEach((m) => ev.push({ date: m.date, cls: 'mail', k: 'mail:' + m.id, onclick: () => open('mail', m.id), meta: [m.direction === 'out' ? '↗ giden mail' : '↘ gelen mail', m.direction === 'out' ? (m.to || []).map(whoShort).join(', ') : whoShort(m.from), m.attachments.length ? `📎${m.attachments.length}` : null], title: m.subject, txt: m.snippet }));
+  D.documents.filter(match).filter((d) => d.status !== 'draft').forEach((d) => ev.push({ date: d.date, cls: 'doc', k: 'doc:' + d.number, onclick: () => open('doc', d.number), meta: [T.docType[d.type], T.docStatus[d.status] || d.status], title: d.number, txt: docAmount(d) }));
+  D.deals.filter((d) => (companyId && d.companyId === companyId) || (dealId && d.id === dealId)).forEach((d) => (d.history || []).forEach((h, i) => ev.push({ date: h.date, cls: 'deal', k: `deal:${d.id}`, onclick: dealId ? null : () => open('deal', d.id), meta: ['fırsat', D.stages.find((s) => s.id === h.stage)?.label || h.stage], title: d.title, txt: h.note })));
+  ev.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  if (!ev.length) return el('p', { class: 'empty' }, 'Kayıtlı temas yok.');
+  return el('div', { class: 'tl' }, ev.slice(0, 80).map((e) => el('div', { class: `e ${e.cls} ${e.onclick ? 'click' : ''}`, 'data-k': e.k, onclick: e.onclick },
+    el('div', { class: 'meta' }, el('span', { class: 'd' }, fmtDay(e.date)), e.meta.filter(Boolean).join(' · ')),
+    el('div', { class: 'ttl' }, e.title), e.txt ? el('div', { class: 'txt' }, e.txt) : null)));
+}
+
+function dCompany(c) {
+  const deals = D.deals.filter((d) => d.companyId === c.id);
+  const projs = (D.projects || []).filter((p) => p.companyId === c.id || p.partners.some((x) => x.id === c.id));
+  const docs = D.documents.filter((d) => d.companyId === c.id);
+  const tasks = D.tasks.filter((t) => t.companyId === c.id && t.status === 'open');
+  return {
+    title: c.name, file: c.file,
+    meta: [pill(T.coType[c.type] || c.type, T.coTypeCls[c.type]), c.status === 'passive' ? pill('pasif', 'muted') : null, ...(c.tags || []).map((t) => pill(t, 'solid')),
+      c.lastTouch ? el('span', { class: 'small muted' }, `son temas ${fmtDay(c.lastTouch)} (${rel(c.lastTouch)})`) : el('span', { class: 'small warn-t' }, 'temas kaydı yok')],
+    body: [
+      kv([['Ülke / şehir', [c.country, c.city].filter(Boolean).join(' · ')], ['Adres', c.address], ['Vergi no', c.taxId],
+        ['Web', c.website ? el('a', { href: c.website, target: '_blank', rel: 'noopener' }, c.website) : null], ['Mail alan adı', (c.emailDomains || []).join(', ')],
+        ['Kaynak', c.source], ['Sorumlu', c.owner], ['Not', c.notes]]),
+      h3('Kişiler', c.contacts.length),
+      c.contacts.length ? el('div', { class: 'contacts' }, c.contacts.map((p) => el('div', { class: 'c' }, el('b', {}, p.name || '—'), p.primary ? ' ★' : '', p.title ? el('small', {}, ` · ${p.title}`) : null,
+        el('div', { class: 'small' }, p.email ? el('a', { href: 'mailto:' + p.email }, p.email) : null, p.email && p.phone ? ' · ' : '', p.phone ? el('a', { href: 'tel:' + p.phone.replace(/\s/g, '') }, p.phone) : null)))) : el('p', { class: 'empty' }, 'Kişi yok.'),
+      projs.length ? [h3('Projeler', projs.length), el('ul', { class: 'list' }, projs.map(projectRow))] : null,
+      h3('Fırsatlar', deals.length),
+      deals.length ? el('ul', { class: 'list' }, deals.map((d) => el('li', { 'data-k': 'deal:' + d.id, onclick: () => open('deal', d.id) }, el('span', { class: 'when' }, pill(stageLabel(d.stage), d.stage === 'won' ? 'ok' : d.stage === 'lost' ? 'muted' : 'info')), el('span', { class: 'what' }, d.title, el('small', {}, d.nextStep ? `→ ${d.nextStep} · ${fmtDay(d.nextStepDate)}` : d.id)), el('span', { class: 'side small' }, money(d.amount, d.currency))))) : el('p', { class: 'empty' }, 'Fırsat yok.'),
+      h3('Açık takip işleri', tasks.length),
+      tasks.length ? el('ul', { class: 'list' }, tasks.map(taskRow)) : el('p', { class: 'empty' }, 'Açık iş yok.'),
+      h3('Belgeler', docs.length),
+      docs.length ? el('ul', { class: 'list' }, docs.map((d) => el('li', { 'data-k': 'doc:' + d.number, onclick: () => open('doc', d.number) }, el('span', { class: 'when' }, fmtDay(d.date)), el('span', { class: 'what' }, `${T.docType[d.type]} ${d.number}`, el('small', {}, docAmount(d))), el('span', { class: 'side' }, pill(T.docStatus[d.status] || d.status, T.docStatusCls[d.status]))))) : el('p', { class: 'empty' }, 'Belge yok.'),
+      h3('Zaman çizelgesi'), timeline({ companyId: c.id }),
+    ],
+  };
+}
+const stageLabel = (id) => D.stages.find((s) => s.id === id)?.label || id;
+
+function projectRow(p) {
+  return el('li', { 'data-k': 'project:' + p.id, onclick: () => open('project', p.id) },
+    el('span', { class: 'when' }, pill(T.projStatus[p.status] || p.status, T.projStatusCls[p.status])),
+    el('span', { class: 'what' }, p.title, el('small', {}, [p.companyName, p.openRequests ? `${p.openRequests} açık talep` : null].filter(Boolean).join(' · '))),
+    el('span', { class: 'side small' }, p.lastTouch ? fmtDay(p.lastTouch) : ''));
+}
+function dProject(p) {
+  const tasks = D.tasks.filter((t) => t.projectId === p.id);
+  const reqs = tasks.filter((t) => t.type === 'request' && t.status === 'open');
+  const todos = tasks.filter((t) => t.type !== 'request' && t.status === 'open');
+  const closed = tasks.filter((t) => t.status !== 'open');
+  const deals = D.deals.filter((d) => d.projectId === p.id || d.id === p.dealId);
+  return {
+    title: p.title, file: p.file,
+    meta: [pill(T.projStatus[p.status] || p.status, T.projStatusCls[p.status]), el('span', { class: 'mono small muted' }, p.id),
+      p.lastTouch ? el('span', { class: 'small muted' }, `son temas ${fmtDay(p.lastTouch)} (${rel(p.lastTouch)})`) : null],
+    body: [
+      kv([['Müşteri', companyLink(p.companyId, p.companyName)], ['Ortaklar', p.partners.length ? p.partners.map((x, i) => [i ? ', ' : '', companyLink(x.id, x.name)]) : null],
+        ['Doğuran fırsat', dealLink(p.dealId)], ['Başlangıç', p.startDate ? fmtDay(p.startDate) : null], ['Bitiş', p.endDate ? fmtDay(p.endDate) : null],
+        ['Sorumlu', p.owner], ['Anahtar kelime', p.keywords.length ? el('span', { title: 'Konuda geçen mail bu projeye kendiliğinden bağlanır' }, p.keywords.join(', ')) : null], ['Not', p.notes]]),
+      h3('Açık talepler', reqs.length), reqs.length ? el('ul', { class: 'list' }, reqs.map(taskRow)) : el('p', { class: 'empty' }, 'Açık talep yok.'),
+      todos.length ? [h3('Açık işler', todos.length), el('ul', { class: 'list' }, todos.map(taskRow))] : null,
+      h3('Ek iş fırsatları', deals.length),
+      deals.length ? el('ul', { class: 'list' }, deals.map((d) => el('li', { 'data-k': 'deal:' + d.id, onclick: () => open('deal', d.id) }, el('span', { class: 'when' }, pill(stageLabel(d.stage), d.stage === 'won' ? 'ok' : d.stage === 'lost' ? 'muted' : 'info')), el('span', { class: 'what' }, d.title, el('small', {}, d.id === p.dealId ? 'projeyi doğuran fırsat' : d.nextStep ? `→ ${d.nextStep}` : d.id)), el('span', { class: 'side small' }, money(d.amount, d.currency))))) : el('p', { class: 'empty' }, 'Fırsat yok.'),
+      closed.length ? [h3('Kapanan talep ve işler', closed.length), el('ul', { class: 'list' }, closed.map(taskRow))] : null,
+      h3('Yazışma ve temaslar'), timeline({ projectId: p.id }),
+    ],
+  };
+}
+
+function dDeal(d) {
+  const docs = D.documents.filter((x) => x.dealId === d.id);
+  const tasks = D.tasks.filter((t) => t.dealId === d.id);
+  return {
+    title: d.title, file: d.file,
+    meta: [pill(stageLabel(d.stage), d.stage === 'won' ? 'ok' : d.stage === 'lost' ? 'muted' : 'info'), el('b', {}, money(d.amount, d.currency)), el('span', { class: 'small muted' }, `%${d.probability}`),
+      d.stale ? pill(d.staleReason, d.nextOverdue ? 'err' : 'warn') : null, el('span', { class: 'mono small muted' }, d.id)],
+    body: [
+      kv([['Firma', companyLink(d.companyId, d.companyName)], ['Proje', d.projectId ? [projectLink(d.projectId), el('span', { class: 'muted small' }, ' (ek iş)')] : null], ['Sonraki adım', d.nextStep ? [d.nextStep, d.nextStepDate ? el('span', { class: d.nextOverdue ? 'err-t' : 'muted' }, ` · ${fmtDay(d.nextStepDate)} (${rel(d.nextStepDate)})`) : null] : null],
+        ['Beklenen kapanış', d.expectedClose ? fmtDay(d.expectedClose) : null], ['Ürünler', (d.products || []).join(', ')], ['Sorumlu', d.owner],
+        ['Kayıp sebebi', d.lostReason], ['Güncelleme', d.updatedAt ? `${fmtDay(d.updatedAt)} (${rel(d.updatedAt)})` : null]]),
+      h3('Takip işleri', tasks.length), tasks.length ? el('ul', { class: 'list' }, tasks.map(taskRow)) : el('p', { class: 'empty' }, 'İş yok.'),
+      h3('Belgeler', docs.length), docs.length ? el('ul', { class: 'list' }, docs.map((x) => el('li', { 'data-k': 'doc:' + x.number, onclick: () => open('doc', x.number) }, el('span', { class: 'when' }, fmtDay(x.date)), el('span', { class: 'what' }, `${T.docType[x.type]} ${x.number}`, el('small', {}, docAmount(x))), el('span', { class: 'side' }, pill(T.docStatus[x.status] || x.status, T.docStatusCls[x.status]))))) : el('p', { class: 'empty' }, 'Belge yok.'),
+      h3('Geçmiş ve temaslar'), timeline({ dealId: d.id }),
+    ],
+  };
+}
+
+function dTask(t) {
+  return {
+    title: t.title, file: t.file,
+    meta: [t.type === 'request' ? pill('Talep', 'accent') : null, pill(T.taskStatus[t.status] || t.status, t.status === 'open' ? (t.bucket === 'overdue' ? 'err' : 'info') : 'muted'), pill(T.prio[t.priority] || t.priority, T.prioCls[t.priority]), el('span', { class: 'mono small muted' }, t.id)],
+    body: [kv([['Vade', t.due ? [fmtDay(t.due), el('span', { class: 'muted' }, ` (${rel(t.due)})`)] : null], ['Firma', t.companyId ? companyLink(t.companyId, t.companyName) : null],
+      ['Proje', projectLink(t.projectId)], ['Fırsat', dealLink(t.dealId)], ['İsteyen', t.requestedBy], ['Sorumlu', t.owner], ['Kaynak', t.source ? sourceLink(t.source) : null],
+      ['Not', t.notes], ['Bitiş', t.doneAt ? fmtDay(t.doneAt) : null]])],
+  };
+}
+function sourceLink(src) {
+  const m = D.mails.find((x) => x.file === src);
+  if (m) return el('a', { href: '#', onclick: (e) => { e.preventDefault(); open('mail', m.id); } }, `mail: ${m.subject}`);
+  return el('span', { class: 'path' }, src);
+}
+
+function dMail(m) {
+  return {
+    title: m.subject, file: m.file,
+    meta: [pill(T.mailState[m.state], T.mailStateCls[m.state]), pill(m.direction === 'out' ? 'giden' : 'gelen', 'solid'), el('span', { class: 'small muted' }, `${m.account} · ${m.mailbox || ''} · ${fmtDT(m.date)}`),
+      m.direction !== 'out' ? actBtn('spam', m.id, '⚑ Spam', 'bad') : null],
+    body: [
+      kv([['Kimden', who(m.from)], ['Kime', (m.to || []).map(who).join(', ')], ['Bilgi', (m.cc || []).map(who).join(', ')],
+        ['Firma', m.companyId ? [companyLink(m.companyId, m.companyName), m.matchedBy ? el('span', { class: 'muted small' }, ` (${m.matchedBy})`) : null] : el('span', { class: 'warn-t' }, 'eşleşmedi — ajan triage bekliyor')],
+        ['Bağlam', ctxLink(m) ? [m.dealId ? 'Fırsat: ' : 'Proje: ', ctxLink(m), m.contextBy ? el('span', { class: 'muted small' }, ` (${T.ctxBy[m.contextBy] || m.contextBy})`) : null]
+          : m.companyId ? el('span', { class: 'muted' }, m.triage ? 'yalnız firma' : 'yok — triyajda verilir') : null],
+        ['Triage', m.triage ? `${m.triage}${m.triageNote ? ' — ' + m.triageNote : ''}` : null]]),
+      m.attachments.length ? [h3('Ekler', m.attachments.length), el('ul', { class: 'small' }, m.attachments.map((a, i) => attRow(m, a, i)))] : null,
+      h3('Metin'), el('pre', { class: 'mail' }, m.text || '(boş)'),
+      m.truncated ? el('p', { class: 'small muted' }, 'Metin kısaltıldı — tamamı kayıt dosyasında.') : null,
+    ],
+  };
+}
+
+// ================================================================ ek önizleme
+// Ek hiçbir zaman indirilmez/uygulamada açılmaz. Sunucu Office/metni tabloya/metne indirger (burada
+// yalnız textContent), görsel <img>, PDF köksüz sandbox iframe'de pdf.js (cockpit/viewer/). Sunucu kipi şart.
+let viewer = null; // { el, cleanup: [] }
+function attRow(m, a, i) {
+  return el('li', {}, a.filename, ' ', el('span', { class: 'muted' }, fmtSize(a.size)),
+    a.kind ? [' ', el('button', { type: 'button', class: 'btn sm', title: 'Güvenli önizleme — dosya çalıştırılmaz, bilgisayardaki bir uygulamada açılmaz', onclick: (e) => { e.stopPropagation(); openViewer(m, i); } }, 'Önizle')] : null,
+    a.path ? el('div', { class: 'path' }, a.path) : el('span', { class: 'muted' }, ` · kaydedilmedi${a.skipped ? ` (${a.skipped})` : ''}`));
+}
+function closeViewer() {
+  if (!viewer) return;
+  viewer.cleanup.forEach((f) => { try { f(); } catch { /* yok */ } });
+  viewer.el.remove(); viewer = null;
+}
+function openViewer(m, i) {
+  const a = m.attachments[i];
+  if (!location.protocol.startsWith('http')) {
+    toast(['Önizleme yalnız canlı cockpit\'te çalışır: ', el('a', { href: 'http://127.0.0.1:4310/' + location.hash }, 'http://127.0.0.1:4310'), ' (VS Code: "Katip: Cockpit\'i aç").'], 'warn', 12000);
+    return;
+  }
+  closeViewer();
+  const q = `mail=${encodeURIComponent(m.id)}&i=${i}`;
+  const flags = el('div', { class: 'vflags', hidden: true });
+  const body = el('div', { class: 'vb' }, el('p', { class: 'muted' }, 'Hazırlanıyor…'));
+  const box = el('div', { id: 'viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': `Önizleme: ${a.filename}`, 'data-state': 'loading', onclick: (e) => { if (e.target === box) closeViewer(); } },
+    el('div', { class: 'vbox' },
+      el('div', { class: 'vh' }, el('h2', {}, a.filename), el('span', { class: 'small muted' }, fmtSize(a.size)),
+        pill('güvenli önizleme', 'ok', 'Dosya çalıştırılmaz; makro, betik, bağlantı ve gömülü nesneler devre dışı'),
+        el('button', { class: 'x', type: 'button', 'aria-label': 'Kapat', onclick: closeViewer }, '×')),
+      flags, body));
+  document.body.append(box);
+  viewer = { el: box, cleanup: [] };
+  box.querySelector('.x').focus();
+  const fail = (msg) => { box.dataset.state = 'error'; box.querySelector('.vh .pill')?.remove(); body.className = 'vb'; body.replaceChildren(el('p', { class: 'err-t' }, msg)); };
+  fetch('api/mail/att?' + q).then((r) => r.json()).then((j) => {
+    if (viewer?.el !== box) return;
+    if (!j.ok) return fail(j.error);
+    const w = j.flags?.warn || [], inf = j.flags?.info || [];
+    if (w.length || inf.length) { flags.hidden = false; flags.replaceChildren(...w.map((t) => el('div', { class: 'warn-t' }, '⚠ ', t)), ...inf.map((t) => el('div', { class: 'muted' }, t))); }
+    if (j.kind === 'pdf') return showPdf(box, body, q, fail);
+    body.replaceChildren(...[].concat(previewBody(j, q)));
+    box.dataset.state = 'shown';
+  }).catch((e) => fail(`Sunucuya ulaşılamadı: ${e.message}`));
+}
+const colName = (c) => { let s = ''; for (c++; c > 0; c = Math.floor((c - 1) / 26)) s = String.fromCharCode(65 + ((c - 1) % 26)) + s; return s; };
+const cellNum = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 10, useGrouping: false });
+function cellTd(v) {
+  if (v == null) return el('td');
+  if (typeof v === 'number') return el('td', { class: 'n' }, cellNum.format(v));
+  if (typeof v === 'boolean') return el('td', { class: 'n' }, v ? 'DOĞRU' : 'YANLIŞ');
+  return el('td', {}, String(v));
+}
+function sheetView(sheets) {
+  const wrap = el('div');
+  let cur = Math.max(0, sheets.findIndex((s) => s.rows.length));
+  const draw = () => {
+    const s = sheets[cur];
+    const nc = s.rows.reduce((n, r) => Math.max(n, r.length), 0);
+    const tabs = sheets.length > 1 ? el('div', { class: 'sheettabs' }, sheets.map((x, k) => el('button', { type: 'button', class: 'btn sm', 'aria-pressed': String(k === cur), onclick: () => { cur = k; draw(); } }, x.name, x.hidden ? ' (gizli)' : ''))) : null;
+    const grid = s.rows.length
+      ? el('div', { class: 'tblwrap' }, el('table', { class: 'sheet' },
+        el('thead', {}, el('tr', {}, el('th', { class: 'rn' }), Array.from({ length: nc }, (_, c) => el('th', {}, colName(c))))),
+        el('tbody', {}, s.rows.map((r, ri) => el('tr', {}, el('th', { class: 'rn' }, ri + 1), Array.from({ length: nc }, (_, c) => cellTd(r[c])))))))
+      : el('p', { class: 'empty' }, 'Bu sayfada hücre değeri yok.');
+    const note = s.truncated ? el('p', { class: 'small muted' }, `İlk ${s.rows.length} satır × ${nc} sütun gösteriliyor (sayfada ${s.totalRows} × ${s.totalCols}).`) : null;
+    wrap.replaceChildren(...[tabs, grid, note].filter(Boolean));
+  };
+  if (sheets.length) draw(); else wrap.append(el('p', { class: 'empty' }, 'Sayfa yok.'));
+  return wrap;
+}
+function previewBody(j, q) {
+  if (j.kind === 'image') return el('img', { src: 'api/mail/att/raw?' + q, alt: j.filename, referrerpolicy: 'no-referrer' });
+  if (j.kind === 'text') return [el('pre', { class: 'mail' }, j.text || '(boş)'), j.truncated ? el('p', { class: 'small muted' }, 'Metin uzun — ilk bölüm gösterildi.') : null].filter(Boolean);
+  if (j.kind === 'sheets') return sheetView(j.sheets || []);
+  if (j.kind === 'doc') return el('div', { class: 'docv' }, (j.blocks || []).map((b) => b.table
+    ? el('table', {}, b.table.map((r) => el('tr', {}, r.map((c) => el('td', {}, c)))))
+    : el('p', {}, b.p || '\u00a0')));
+  return el('p', { class: 'empty' }, 'Önizleme yok.');
+}
+function showPdf(box, body, q, fail) {
+  const fr = el('iframe', { sandbox: 'allow-scripts', src: 'viewer/pdf.html', referrerpolicy: 'no-referrer', title: 'PDF önizleme (korumalı alan)' });
+  body.className = 'vb pdf';
+  body.replaceChildren(fr);
+  let ready = false, data = null, sent = false;
+  const send = () => { if (ready && data && !sent && fr.contentWindow) { sent = true; fr.contentWindow.postMessage({ type: 'pdf', data }, '*', [data]); } };
+  // Yalnız kendi iframe'imizden gelen, bilinen biçimdeki mesaj; içerik sayfaya hiç basılmaz (durum bayrağı).
+  const onMsg = (e) => {
+    if (e.source !== fr.contentWindow || !e.data || typeof e.data.type !== 'string') return;
+    const t = e.data.type;
+    if (t === 'ready') { ready = true; send(); }
+    else if (t === 'status') box.dataset.pages = String(Number(e.data.pages) || 0);
+    else if (t === 'page') box.dataset.state = 'shown';
+    else if (t === 'error') box.dataset.state = 'error';
+    else if (t === 'close') closeViewer();
+  };
+  window.addEventListener('message', onMsg);
+  viewer.cleanup.push(() => window.removeEventListener('message', onMsg));
+  fetch('api/mail/att/raw?' + q)
+    .then((r) => (r.ok ? r.arrayBuffer() : r.json().then((j) => { throw new Error(j.error || `HTTP ${r.status}`); })))
+    .then((b) => { data = b; send(); })
+    .catch((e) => fail(`PDF alınamadı: ${e.message}`));
+}
+
+function dDoc(d) {
+  const refs = Object.entries(d.refs || {}).filter(([, v]) => v);
+  const t = d.type === 'packing-list';
+  return {
+    title: `${T.docType[d.type]} ${d.number}`, file: d.file,
+    meta: [pill(T.docStatus[d.status] || d.status, T.docStatusCls[d.status]), el('b', {}, docAmount(d)), ...docLinks(d)],
+    body: [
+      kv([['Tarih', fmtDay(d.date)], ['Firma', companyLink(d.companyId, d.companyName)], ['Fırsat', dealLink(d.dealId)], ['Proje', projectLink(d.projectId)], ['Teslim şekli', d.incoterm],
+        ...(t ? [['Koli', d.packages], ['Net / brüt', `${fmtNum(d.netKg)} / ${fmtNum(d.grossKg)} kg`], ['Hacim', `${fmtNum(d.volumeM3, 3)} m³`]]
+          : [['Toplam', money(d.total, d.currency, 2)], ['Ödenen', d.type === 'invoice' ? money(d.paid, d.currency, 2) : null], ['Bakiye', d.type === 'invoice' ? el('span', { class: d.overdue ? 'err-t' : '' }, money(d.balance, d.currency, 2)) : null], ['Kalem', d.itemCount]]),
+        ['Vade', d.dueDate ? dueCell(d) : null], ['Geçerlilik', d.validUntil ? dueCell(d) : null],
+        ['Referans', refs.length ? refs.map(([k, v], i) => [i ? ' · ' : '', `${k}: `, IDX.doc.has(v) ? el('a', { href: '#', onclick: (e) => { e.preventDefault(); open('doc', v); } }, v) : v]) : null]]),
+      el('p', { class: 'small muted', style: 'margin-top:14px' }, 'Kalemler ve tam künye kayıt dosyasında. Yeniden basmak: node bin/sa.mjs doc render ', el('span', { class: 'mono' }, d.number)),
+    ],
+  };
+}
+
+function dAct(a) {
+  return {
+    title: a.subject || T.act[a.type], file: a.file,
+    meta: [pill(T.act[a.type] || a.type, 'accent'), a.status !== 'done' ? pill(T.actStatus[a.status] || a.status, T.actStatusCls[a.status]) : null,
+      el('span', { class: 'small muted' }, fmtDT(a.date) + (a.end ? ' – ' + new Date(a.end).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '')), a.createdBy ? el('span', { class: 'small muted' }, a.createdBy) : null],
+    body: [kv([['Firma', companyLink(a.companyId, a.companyName)], ['Fırsat', dealLink(a.dealId)], ['Proje', projectLink(a.projectId)], ['Kişi', a.contact], ['Yer', a.location], ['Yön', a.direction === 'out' ? 'bizden' : a.direction === 'in' ? 'onlardan' : null]]),
+      h3('Özet'), el('pre', { class: 'mail' }, a.summary || '—')],
+  };
+}
+
+// ================================================================ arama
+let qSel = 0, qRes = [];
+function search(q) {
+  q = q.trim().toLocaleLowerCase('tr');
+  if (q.length < 2 || !D) return [];
+  const hit = (...xs) => xs.filter(Boolean).join(' ').toLocaleLowerCase('tr').includes(q);
+  const out = [];
+  D.companies.forEach((c) => { if (hit(c.name, c.city, c.country, ...(c.emailDomains || []))) out.push({ k: 'Firma', t: c.name, s: [c.city, c.country].filter(Boolean).join(', '), go: () => open('company', c.id) });
+    (c.contacts || []).forEach((p) => { if (hit(p.name, p.email, p.phone)) out.push({ k: 'Kişi', t: p.name || p.email, s: `${c.name}${p.email ? ' · ' + p.email : ''}`, go: () => open('company', c.id) }); }); });
+  (D.projects || []).forEach((p) => { if (hit(p.title, p.id, p.companyName, ...p.keywords)) out.push({ k: 'Proje', t: p.title, s: `${p.id} · ${p.companyName || ''} · ${T.projStatus[p.status] || p.status}`, go: () => open('project', p.id) }); });
+  D.deals.forEach((d) => { if (hit(d.title, d.id, d.companyName)) out.push({ k: 'Fırsat', t: d.title, s: `${d.id} · ${d.companyName || ''} · ${money(d.amount, d.currency)}`, go: () => open('deal', d.id) }); });
+  D.documents.forEach((d) => { if (hit(d.number, d.companyName, d.refs?.customerOrder)) out.push({ k: T.docType[d.type], t: d.number, s: `${d.companyName || ''} · ${fmtDay(d.date)}`, go: () => open('doc', d.number) }); });
+  D.tasks.forEach((t) => { if (hit(t.title, t.id)) out.push({ k: 'İş', t: t.title, s: `${fmtDay(t.due)} · ${t.companyName || ''}`, go: () => open('task', t.id) }); });
+  D.mails.forEach((m) => { if (hit(m.subject, m.from?.address, m.from?.name)) out.push({ k: 'Mail', t: m.subject, s: `${who(m.from)} · ${fmtDay(m.date)}`, go: () => open('mail', m.id) }); });
+  return out.slice(0, 40);
+}
+function renderDrop() {
+  const drop = $('#qdrop');
+  if (!qRes.length) { drop.hidden = !$('#q').value.trim() || $('#q').value.trim().length < 2; drop.replaceChildren(el('div', { class: 'empty', style: 'padding:8px 12px' }, 'Sonuç yok.')); return; }
+  drop.hidden = false;
+  drop.replaceChildren(...qRes.map((r, i) => el('button', { type: 'button', class: i === qSel ? 'active' : '', onmousedown: (e) => { e.preventDefault(); pick(i); } },
+    el('span', { class: 'k' }, r.k), r.t, el('small', {}, r.s))));
+}
+function pick(i) { const r = qRes[i]; if (!r) return; $('#qdrop').hidden = true; $('#q').blur(); r.go(); }
+$('#q').addEventListener('input', (e) => { qRes = search(e.target.value); qSel = 0; renderDrop(); });
+$('#q').addEventListener('focus', (e) => { if (e.target.value) { qRes = search(e.target.value); renderDrop(); } });
+$('#q').addEventListener('blur', () => setTimeout(() => { $('#qdrop').hidden = true; }, 120));
+$('#q').addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { qSel = Math.min(qSel + 1, qRes.length - 1); renderDrop(); e.preventDefault(); }
+  else if (e.key === 'ArrowUp') { qSel = Math.max(qSel - 1, 0); renderDrop(); e.preventDefault(); }
+  else if (e.key === 'Enter') { pick(qSel); e.preventDefault(); }
+  else if (e.key === 'Escape') { e.target.value = ''; $('#qdrop').hidden = true; e.target.blur(); }
+});
+document.addEventListener('keydown', (e) => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+  if (e.key === '/' && !typing) { e.preventDefault(); $('#q').focus(); }
+  else if (e.key === 'Escape' && viewer) closeViewer();
+  else if (e.key === 'Escape' && !typing && state.drawer) closeDrawer();
+});
+window.addEventListener('hashchange', () => { const before = state.tab; readHash(); if (D) { if (before !== state.tab) render(); else renderDrawer(); } });
+
+// ================================================================ başlangıç
+readHash();
+if (window.__COCKPIT__) applyData(window.__COCKPIT__);
+else $('#view').replaceChildren(emptyBox('Veri dosyası bulunamadı (cockpit/data.js).', 'node bin/sa.mjs cockpit build — ya da canlı sunucu: node bin/sa.mjs cockpit serve'));
+startLive();
+setInterval(renderTop, 60000);
+})();
+</script>
+</body>
+</html>

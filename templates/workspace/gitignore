@@ -1,0 +1,35 @@
+# Sırlar — yalnız .env'de durur (bkz. .env.example)
+.env
+.env.*
+!.env.example
+
+# Çalışma zamanı: log, kilit, zamanlayıcı kaydı, PDF tarayıcı profili
+.runtime/
+
+# Mail arşivi: içerik ve ekler yalnız çeken bilgisayarda durur, depoya girmez
+/data/mail/*
+!/data/mail/.gitkeep
+
+# Telegram bot kutusu: gelen işler yalnız botun çalıştığı bilgisayarda
+/data/telegram/*
+!/data/telegram/.gitkeep
+
+# Üretilen cockpit verisi
+cockpit/data.js
+
+# Kod npm paketinden gelir
+node_modules/
+
+# Makineye özel ajan/editör ayarları
+.claude/settings.local.json
+.claude/worktrees/
+.idea/
+*.swp
+
+# Sistem dosyaları
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Office geçici dosyaları
+~$*

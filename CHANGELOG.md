@@ -8,7 +8,12 @@ haber almak için bu depoda **Watch → Custom → Releases** seçin.
 
 ## [Yayımlanmamış]
 
-_Henüz yok._
+### Değişti
+
+- README: git'in ajana karşı güvenlik katmanı olduğu (her değişiklik commit, geçmiş yeniden yazılmaz, silinen
+  geri gelir) açıkça anlatıldı.
+- Kaynak kod artık [github.com/katipdesk/katipdesk](https://github.com/katipdesk/katipdesk) deposunda da duruyor: her
+  sürümde npm paketinin içeriği birebir aktarılır.
 
 ## [0.1.0-alpha.0] — 2026-12-15
 

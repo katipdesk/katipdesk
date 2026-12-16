@@ -1,0 +1,8 @@
+{
+    // Katip çalışma düzeni: sol kenar boş, cockpit ortada, ajan sohbeti sağda.
+    // Cockpit'i açan ve sol paneli kapatan eklenti: node bin/sa.mjs vscode install
+    "workbench.startupEditor": "none",
+    "workbench.activityBar.location": "top",
+    "workbench.secondarySideBar.defaultVisibility": "visible",
+    "katip.startup.hideSideBar": true
+}

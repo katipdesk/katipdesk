@@ -1,0 +1,128 @@
+{
+  "$comment": "Mail hesapları. PAROLA BURAYA YAZILMAZ — passwordEnv'de adı geçen değişken .env dosyasına yazılır (.env git dışıdır). Ayrıntı: core/modules/mail/mail.md",
+  "accounts": [
+    {
+      "id": "main",
+      "enabled": false,
+      "label": "Satış",
+      "host": "",
+      "port": 993,
+      "secure": true,
+      "user": "",
+      "passwordEnv": "MAIL_MAIN_PASSWORD",
+      "addresses": [],
+      "mailboxes": [
+        {
+          "specialUse": "\\Inbox",
+          "direction": "in"
+        },
+        {
+          "specialUse": "\\Sent",
+          "direction": "out"
+        }
+      ],
+      "since": "",
+      "maxPerRun": 200
+    }
+  ],
+  "attachments": {
+    "save": true,
+    "maxBytes": 5242880,
+    "extensions": [
+      "pdf",
+      "xlsx",
+      "xls",
+      "docx",
+      "doc",
+      "csv",
+      "txt",
+      "jpg",
+      "jpeg",
+      "png"
+    ]
+  },
+  "textMaxChars": 20000,
+  "skipFrom": [],
+  "route": [
+    {
+      "name": "basvuru",
+      "mailbox": "Başvurular",
+      "match": [
+        {
+          "subject": [
+            "başvuru",
+            "basvuru",
+            "staj",
+            "özgeçmiş",
+            "ozgecmis",
+            "cv",
+            "mühendis",
+            "muhendis",
+            "geliştirici",
+            "gelistirici",
+            "developer",
+            "engineer",
+            "pozisyon",
+            "iş ilanı",
+            "kariyer",
+            "resume",
+            "internship"
+          ],
+          "freeMail": true
+        }
+      ]
+    }
+  ],
+  "spam": {
+    "$comment": "Elenen mail hiç kaydedilmez; kaydı .runtime/mail/<hesap>/skipped.jsonl (sa mail skipped). Sıra: sunucu antivirüs → sunucunun spam kararı (X-Spam-Status/Flag) ya da konu işareti → blockFrom/blockSubjects → bülten List-Unsubscribe (bilinen kişi/firma hariç). scoreThreshold yalnız karar başlığı olmayan sunucuda ham X-Spam-Score için; 0 = kapalı.",
+    "useServerFlags": true,
+    "scoreThreshold": 5,
+    "subjectMarkers": [
+      "***SPAM***",
+      "{Spam?}",
+      "[SPAM]"
+    ],
+    "skipBulk": true,
+    "blockFrom": [
+      "| reviews",
+      "| health insights",
+      "bonus promoti",
+      "crypto mining",
+      "wellness bulletin",
+      "vision alert",
+      "cpanel on ",
+      "one drive <",
+      "onedrive <",
+      "it administrator"
+    ],
+    "blockSubjects": [
+      "rent my hash power",
+      "free spins",
+      "verify account",
+      "verify your account",
+      "multilayer pcb",
+      "pcb/pcba",
+      "pcb prototipleme"
+    ]
+  },
+  "freeDomains": [
+    "gmail.com",
+    "googlemail.com",
+    "hotmail.com",
+    "outlook.com",
+    "live.com",
+    "yahoo.com",
+    "icloud.com",
+    "me.com",
+    "yandex.com",
+    "yandex.ru",
+    "mail.ru",
+    "aol.com",
+    "gmx.de",
+    "gmx.net",
+    "web.de",
+    "qq.com",
+    "163.com",
+    "126.com"
+  ]
+}

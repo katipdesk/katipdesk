@@ -1,0 +1,76 @@
+{
+  "name": "katipdesk",
+  "version": "0.1.0-alpha.0",
+  "license": "FSL-1.1-MIT",
+  "description": "Katip — ajan bağımsız satış/pazarlama takip deposu: dosya tabanlı CRM, mail arşivi, ihracat belgeleri, canlı cockpit, zamanlanmış senkron.",
+  "keywords": [
+    "crm",
+    "sales",
+    "satış",
+    "b2b",
+    "export",
+    "ai-agent",
+    "claude-code",
+    "codex",
+    "copilot",
+    "local-first",
+    "imap",
+    "invoice",
+    "proforma",
+    "cockpit"
+  ],
+  "homepage": "https://github.com/katipdesk/katipdesk#readme",
+  "bugs": {
+    "url": "https://github.com/katipdesk/katipdesk/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/katipdesk/katipdesk.git"
+  },
+  "type": "module",
+  "bin": {
+    "katipdesk": "bin/sa.mjs",
+    "sa": "bin/sa.mjs"
+  },
+  "files": [
+    "AGENTS.md",
+    "core/",
+    "bin/",
+    "lib/",
+    "scripts/",
+    "test/",
+    "cockpit/index.html",
+    "cockpit/viewer/",
+    "cockpit/vendor/",
+    "README.md",
+    "LICENSE",
+    ".env.example",
+    "templates/",
+    "CLAUDE.md",
+    "GEMINI.md",
+    ".github/copilot-instructions.md",
+    "CHANGELOG.md"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "sync": "node bin/sa.mjs sync",
+    "mail": "node bin/sa.mjs mail fetch",
+    "cockpit": "node bin/sa.mjs cockpit serve --open",
+    "cockpit:build": "node bin/sa.mjs cockpit build",
+    "test": "node bin/sa.mjs test",
+    "check": "node bin/sa.mjs check",
+    "schedule:install": "node bin/sa.mjs schedule install",
+    "schedule:uninstall": "node bin/sa.mjs schedule uninstall",
+    "schedule:status": "node bin/sa.mjs schedule status",
+    "prepublishOnly": "node bin/sa.mjs check && node scripts/check-package.mjs"
+  },
+  "dependencies": {
+    "imapflow": "^1.0.0",
+    "mailparser": "^3.7.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "prefixes": {
+    "quote": "Q",
+    "proforma": "PI",
+    "invoice": "INV",
+    "packing-list": "PL"
+  },
+  "defaults": {
+    "lang": "en",
+    "currency": "EUR",
+    "vatRate": 0,
+    "quoteValidDays": 30,
+    "invoiceDueDays": 30
+  },
+  "footer": ""
+}

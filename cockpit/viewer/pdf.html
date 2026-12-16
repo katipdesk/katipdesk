@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF önizleme</title>
+<!--
+  Cockpit PDF önizlemesi. Bu sayfa YALNIZ cockpit'in açtığı sandbox="allow-scripts" iframe'de çalışır
+  (allow-same-origin YOK → kökeni yok: cockpit verisine, çerezlere, /api uçlarına erişemez). Sunucu
+  ayrıca sıkı CSP gönderir (lib/cockpit/server.mjs → viewerCsp): ağ yalnız pdf.js yazı tipi/cmap
+  klasörüne, worker / form / iframe / gezinme yok. PDF baytları ebeveynden postMessage ile gelir.
+-->
+<style>
+  :root { color-scheme: light dark; }
+  html, body { margin: 0; background: #3b3e42; }
+  #msg { color: #e8e8e8; font: 13px/1.4 system-ui, sans-serif; text-align: center; padding: 10px 12px; }
+  #msg.err { color: #ffb4a8; }
+  #pages { padding: 0 8px 16px; }
+  .page { display: block; margin: 0 auto 12px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); }
+</style>
+</head>
+<body>
+<div id="msg" role="status">PDF yükleniyor…</div>
+<div id="pages"></div>
+<script type="module" src="pdf-viewer.mjs"></script>
+</body>
+</html>

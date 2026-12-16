@@ -1,0 +1,19 @@
+{
+  // Katip: klasör açılınca çalışma alanı eklentisini (lib/vscode/extension) bu editöre kurar,
+  // zaten kuruluysa hiçbir şey yapmaz. ${execPath} = görevi çalıştıran editör (VS Code, Antigravity IDE…).
+  // VS Code ilk açılışta "otomatik görevlere izin ver" diye bir kez sorar.
+  // Ayrıntı: core/modules/cockpit/cockpit.md §3 "VS Code çalışma alanı"
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Katip: çalışma alanı eklentisi",
+      "type": "process",
+      "command": "node",
+      "args": ["bin/sa.mjs", "vscode", "install", "--if-missing", "--exec", "${execPath}"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "runOptions": { "runOn": "folderOpen" },
+      "presentation": { "reveal": "silent", "echo": false, "close": true, "showReuseMessage": false },
+      "problemMatcher": []
+    }
+  ]
+}

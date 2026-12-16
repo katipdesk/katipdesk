@@ -1,0 +1,37 @@
+{
+  "stages": [
+    {
+      "id": "lead",
+      "label": "Aday",
+      "probability": 10
+    },
+    {
+      "id": "qualified",
+      "label": "Nitelikli",
+      "probability": 25
+    },
+    {
+      "id": "proposal",
+      "label": "Teklif",
+      "probability": 50
+    },
+    {
+      "id": "negotiation",
+      "label": "Pazarlık",
+      "probability": 75
+    },
+    {
+      "id": "won",
+      "label": "Kazanıldı",
+      "probability": 100,
+      "closed": true
+    },
+    {
+      "id": "lost",
+      "label": "Kaybedildi",
+      "probability": 0,
+      "closed": true
+    }
+  ],
+  "staleDays": 14
+}

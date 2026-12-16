@@ -1,0 +1,26 @@
+{
+  "$comment": "Şablon — sa init bunu data/settings/seller.json olarak kopyalar; belgelerin başlığındaki satıcı (sizin firmanız) künyesi. Kod bu dosyaya düşmez: data/settings/seller.json doldurulmalıdır.",
+  "name": "FIRMA ADI — data/settings/seller.json dosyasını doldurun",
+  "shortName": "",
+  "address": "",
+  "country": "TR",
+  "taxOffice": "",
+  "taxId": "",
+  "phone": "",
+  "email": "",
+  "website": "",
+  "logo": null,
+  "bankAccounts": [
+    {
+      "currency": "EUR",
+      "bank": "",
+      "branch": "",
+      "iban": "",
+      "swift": ""
+    }
+  ],
+  "signatory": {
+    "name": "",
+    "title": ""
+  }
+}

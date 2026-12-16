@@ -1,0 +1,25 @@
+{
+  "$comment": "Zamanlanmış görev ayarı. Değiştirdikten sonra: node bin/sa.mjs schedule install. Ayrıntı: core/modules/automation/automation.md",
+  "sync": {
+    "intervalMinutes": 30,
+    "mail": true,
+    "renderDocuments": true,
+    "pdf": true,
+    "commit": true,
+    "push": true,
+    "commitPaths": [
+      "data",
+      "output"
+    ]
+  },
+  "cockpit": {
+    "autostart": true,
+    "port": 4310
+  },
+  "postSync": {
+    "$comment": "İsteğe bağlı: senkrondan sonra bir ajanı başsız çalıştır (ör. mail triyajı). Boş = kapalı. Örnekler core/modules/automation/automation.md §5'te.",
+    "command": null,
+    "onlyWhenNewMail": true,
+    "timeoutMinutes": 15
+  }
+}
